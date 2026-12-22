@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#0b1410">
 <title>Swing Cam</title>
 <!--
@@ -16,6 +17,7 @@
 <style>
 :root{--bg:#0b1410;--panel:#13211a;--panel2:#1b2f25;--line:#2a4636;--txt:#e8f1ec;--mut:#8fa89a;--acc:#34d399;--g:#22c55e;--y:#eab308;--r:#ef4444;--blue:#38bdf8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
 html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(64px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
 h1{font-size:18px;margin:0;padding:12px 14px 4px}
@@ -51,7 +53,23 @@ label.inl>input{display:inline-block;width:20px;margin:0}
 .camwrap video.mirror{transform:scaleX(-1)}
 #camMsg[hidden]{display:none}
 #camMsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--mut)}
-#guides{position:absolute;inset:0;pointer-events:none;background-image:linear-gradient(90deg,transparent 49.7%,rgba(255,255,255,.25) 49.7%,rgba(255,255,255,.25) 50.3%,transparent 50.3%),linear-gradient(0deg,transparent 9.7%,rgba(52,211,153,.5) 9.7%,rgba(52,211,153,.5) 10.3%,transparent 10.3%),linear-gradient(0deg,transparent 94.7%,rgba(255,255,255,.2) 94.7%,rgba(255,255,255,.2) 95.3%,transparent 95.3%);outline:1px dashed rgba(255,255,255,.25);outline-offset:-10%}
+#camStage{position:relative}
+#hudMini{margin-top:6px}
+#btnFull{position:absolute;top:8px;right:8px;z-index:4;background:rgba(0,0,0,.55)}
+#guides{position:absolute;inset:0;pointer-events:none}
+#guides .gl{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed rgba(52,211,153,.8)}
+#guides .gt{top:7%}#guides .gb{top:93%}
+#guides .gl b{position:absolute;left:6px;top:3px;font:600 11px -apple-system,sans-serif;color:#34d399;text-shadow:0 1px 2px #000}
+#guides .gb b{top:auto;bottom:3px}
+#guides .gv{position:absolute;top:0;bottom:0;left:50%;border-left:1px dashed rgba(255,255,255,.3)}
+body.noscroll{overflow:hidden}
+#camStage.full{position:fixed;left:0;top:0;right:0;bottom:0;z-index:70;background:#000;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+#camStage.full .camwrap{flex:1;min-height:0;aspect-ratio:auto;border-radius:0;margin:0}
+#camStage.full #hudMini{position:absolute;top:env(safe-area-inset-top);left:0;right:0;z-index:5;margin:0;padding:6px 120px 6px 10px;background:rgba(0,0,0,.55);color:#fff}
+#camStage.full #hudMini .meter{margin:4px 0 0}
+#camStage.full #camHud{position:absolute;left:0;right:0;bottom:0;z-index:6;padding:26px 12px calc(10px + env(safe-area-inset-bottom));background:linear-gradient(rgba(0,0,0,0),rgba(0,0,0,.85) 28%)}
+#camStage.full.hudHidden #camHud{display:none}
+#camStage.full #btnFull{top:calc(8px + env(safe-area-inset-top))}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none;transition:opacity .5s}
 #flash.go{opacity:.55;transition:none}
 .rec-dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--r);margin-right:6px;animation:blink 1s infinite}
@@ -91,11 +109,11 @@ table.m td:nth-child(2){white-space:nowrap;font-weight:700}
 .drill{margin:6px 0}.drill b{color:var(--acc)}
 .acts{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
 /* misc */
-#toast{position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));background:#111;border:1px solid var(--line);border-radius:10px;padding:10px 12px;z-index:60;opacity:0;pointer-events:none;transition:opacity .2s}
+#toast{position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));background:#111;border:1px solid var(--line);border-radius:10px;padding:10px 12px;z-index:95;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.show{opacity:1}#toast.err{background:#3b1414;border-color:#7f1d1d}#toast.ok{border-color:var(--acc)}
-#prog{position:fixed;left:10px;right:10px;bottom:calc(64px + env(safe-area-inset-bottom));background:#0f1c15;border:1px solid var(--acc);border-radius:10px;padding:8px 10px;z-index:50}
+#prog{position:fixed;left:10px;right:10px;bottom:calc(64px + env(safe-area-inset-bottom));background:#0f1c15;border:1px solid var(--acc);border-radius:10px;padding:8px 10px;z-index:90}
 #progTrack{height:6px;background:#0e1914;border-radius:3px;overflow:hidden;margin:6px 0}#progBar{height:100%;background:var(--acc);width:0}
-#modal{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:80;display:flex;align-items:center;justify-content:center;padding:14px}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:100;display:flex;align-items:center;justify-content:center;padding:14px}
 #modal[hidden],#prog[hidden],.cbody[hidden],.sumbox[hidden]{display:none}
 #mBox{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:12px}
 #mBox img,#mBox video{width:100%;border-radius:8px;background:#000}
@@ -109,22 +127,33 @@ a{color:var(--blue)}
 
 <!-- ============ RECORD ============ -->
 <section id="tab-record" class="tab active">
-  <div class="camwrap">
-    <video id="preview" playsinline muted autoplay></video>
-    <div id="guides" hidden></div>
-    <div id="flash"></div>
-    <div id="camMsg">Tap <b>&nbsp;Start&nbsp;</b> to enable the camera + microphone.<br>Mount the phone, set the angle, then start.</div>
+  <div id="camStage">
+    <div class="camwrap">
+      <video id="preview" playsinline muted autoplay></video>
+      <div id="guides" hidden><i class="gl gt"><b>TOP OF HEAD / CLUB</b></i><i class="gl gb"><b>FEET</b></i><i class="gv"></i></div>
+      <div id="flash"></div>
+      <div id="camMsg">Tap <b>&nbsp;Open camera&nbsp;</b> to enable the camera + microphone.<br>Frame the shot full screen, then tap Start listening.</div>
+      <button id="btnFull" class="sm">⛶ Full screen</button>
+    </div>
+    <div id="hudMini">
+      <div id="recStatus" class="small">Camera closed.</div>
+      <div class="meter"><div id="meterBar"></div><div id="meterThr"></div></div>
+    </div>
+    <div id="camHud">
+      <div class="row">
+        <button id="btnOpen" style="flex:1">Open camera</button>
+        <button id="btnStart" class="primary" disabled style="flex:2;font-size:17px">● Start listening</button>
+        <button id="btnMark" disabled style="flex:1">Mark swing</button>
+      </div>
+      <div id="lensRow" class="row" hidden><label style="flex:1">Lens (choose “Ultra Wide” to fit more in the frame)<select id="sLens"></select></label></div>
+      <div id="zoomRow" class="row" hidden><label style="flex:1">Zoom <span id="zoomVal"></span><input id="zoom" type="range" min="0.5" max="3" step="0.1"></label><button id="btnWide" class="sm">Widest</button></div>
+      <div id="zoomNote" class="muted small" hidden>Safari does not expose zoom for this camera. Choose a wider lens above, or place the phone farther back / higher.</div>
+      <label>Impact sensitivity (higher = triggers on quieter sounds) <span id="sensVal"></span>
+        <input id="sens" type="range" min="1" max="10" step="1"></label>
+    </div>
   </div>
-  <div class="row">
-    <button id="btnStart" class="primary" style="flex:2;font-size:17px">● Start listening</button>
-    <button id="btnMark" disabled style="flex:1">Mark swing</button>
-  </div>
-  <div id="recStatus" class="muted small">Idle.</div>
-  <div class="meter"><div id="meterBar"></div><div id="meterThr"></div></div>
-  <label>Impact sensitivity (higher = triggers on quieter sounds) <span id="sensVal"></span>
-    <input id="sens" type="range" min="1" max="10" step="1"></label>
 
-  <div id="lastBox" class="panel" hidden>
+<div id="lastBox" class="panel" hidden>
     <b id="lastTitle">Last swing</b>
     <div class="grid2" style="margin-top:6px">
       <label>Carry (yd)<input id="lastCarry" type="number" inputmode="decimal" step="any"></label>
@@ -144,10 +173,11 @@ a{color:var(--blue)}
       <label>Frame rate<select id="sFps"><option value="30">30 fps</option><option value="60">60 fps (if supported)</option></select></label>
     </div>
     <label style="margin-top:8px">Session name (optional)<input id="sName" type="text" placeholder="e.g. Shed – 7 iron work"></label>
-    <label class="inl" style="margin-top:8px"><input id="sGuides" type="checkbox">Framing guides</label>
+    <label class="inl" style="margin-top:8px"><input id="sGuides" type="checkbox">Framing guides (head / feet lines)</label>
+    <label class="inl" style="margin-top:8px"><input id="sAutoFull" type="checkbox">Open camera in full screen</label>
   </details>
   <div class="panel muted small">
-    <b>Tips.</b> Whole golfer + club head visible, steady phone, good light, plain background. Lock the phone's rotation <i>before</i> you press Start. Keep the screen on (the app requests it). Down-the-line: camera ~hand height, behind the ball on the target line. Face-on: camera ~hand height, square to the stance. Only clips containing a detected strike are kept; everything else is discarded.
+    <b>Tips.</b> Whole golfer + club head visible, steady phone, good light, plain background. Lock the phone's rotation <i>before</i> you open the camera. For a true edge-to-edge view with no Safari bars, use Share ▸ Add to Home Screen and open Swing Cam from the Home Screen icon. Keep the screen on (the app requests it). Down-the-line: camera ~hand height, behind the ball on the target line. Face-on: camera ~hand height, square to the stance. Only clips containing a detected strike are kept; everything else is discarded.
   </div>
 </section>
 
@@ -216,7 +246,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
 };
-const DEF = { view: 'dtl', lefty: false, height: 66, club: '7 Iron', camera: 'environment', fps: 30, sens: 6, guides: true, delegate: 'auto', model: 'full', name: '' };
+const DEF = { view: 'dtl', lefty: false, height: 66, club: '7 Iron', camera: 'environment', fps: 30, sens: 6, guides: true, delegate: 'auto', model: 'full', name: '', deviceId: null, zoom: null, autoFull: true };
 const S = Object.assign({}, DEF, LS.get('swingcam.settings', {}));
 const saveS = () => LS.set('swingcam.settings', S);
 const CLUBS = ['Driver', '3 Wood', '5 Wood', 'Hybrid', '4 Iron', '5 Iron', '6 Iron', '7 Iron', '8 Iron', '9 Iron', 'PW', 'GW', 'SW', 'LW'];
@@ -714,14 +744,17 @@ function mediaErr(e) {
   return (e && e.message) || String(e);
 }
 function setRecUI() {
-  const on = REC.running;
+  const open = !!REC.stream, on = REC.running;
+  $('#btnOpen').textContent = open ? 'Close camera' : 'Open camera';
+  $('#btnOpen').disabled = on;
   $('#btnStart').textContent = on ? '■ Stop' : '● Start listening';
   $('#btnStart').classList.toggle('primary', !on); $('#btnStart').classList.toggle('danger', on);
+  $('#btnStart').disabled = !open;
   $('#btnMark').disabled = !on;
-  ['sCam', 'sFps'].forEach(id => $('#' + id).disabled = on);
-  $('#camMsg').hidden = on;
-  const p = $('#preview'); p.classList.toggle('mirror', on && S.camera === 'user');
-  $('#recStatus').innerHTML = on ? `<span class="rec-dot"></span>Listening — ${REC.count} swing${REC.count === 1 ? '' : 's'} captured this session.` : 'Idle.';
+  $('#sCam').disabled = open; $('#sFps').disabled = open; $('#sLens').disabled = on;
+  $('#camMsg').hidden = open;
+  $('#preview').classList.toggle('mirror', open && REC.facing === 'user');
+  $('#recStatus').innerHTML = on ? `<span class="rec-dot"></span>Listening — ${REC.count} swing${REC.count === 1 ? '' : 's'} captured.` : open ? 'Camera ready — frame the shot, then tap Start listening.' : 'Camera closed.';
 }
 function flash() { const f = $('#flash'); f.classList.add('go'); requestAnimationFrame(() => requestAnimationFrame(() => f.classList.remove('go'))); if (navigator.vibrate) navigator.vibrate(60); }
 async function wake(on) {
@@ -730,28 +763,38 @@ async function wake(on) {
     else if (REC.wake) { await REC.wake.release(); REC.wake = null; }
   } catch (e) { log('wakeLock', e.message); }
 }
-async function startRec() {
-  if (REC.running) return;
+async function openCamera(deviceId) {
+  if (REC.stream) return;
   if (!window.MediaRecorder) { toast('MediaRecorder is not available. iPhone needs iOS 14.3+ Safari.', 'err'); return; }
   const AC = window.AudioContext || window.webkitAudioContext;
   // iOS: create + resume the AudioContext synchronously inside the tap, before any await
   try { REC.ctx = new AC(); REC.ctx.resume && REC.ctx.resume(); } catch (e) { fail('Audio', e); return; }
-  const btn = $('#btnStart'); btn.disabled = true;
-  try {
-    const vc = { facingMode: { ideal: S.camera }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: +S.fps || 30 } };
-    const ac = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
-    try { REC.stream = await navigator.mediaDevices.getUserMedia({ video: vc, audio: ac }); }
-    catch (e) { if (e && e.name === 'OverconstrainedError') REC.stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: true }); else throw e; }
-  } catch (e) { btn.disabled = false; try { REC.ctx.close(); } catch (x) { } REC.ctx = null; $('#camMsg').hidden = false; fail('Camera', new Error(mediaErr(e))); return; }
-  btn.disabled = false;
-  REC.track = REC.stream.getVideoTracks()[0];
+  $('#btnOpen').disabled = true;
+  const base = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: +S.fps || 30 } };
+  const ac = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
+  const wantId = deviceId || S.deviceId || null;
+  const tries = [];
+  if (wantId) tries.push(Object.assign({ deviceId: { exact: wantId } }, base));
+  tries.push(Object.assign({ facingMode: { ideal: S.camera } }, base));
+  tries.push(true);
+  let stream = null, lastErr = null;
+  for (const v of tries) {
+    try { stream = await navigator.mediaDevices.getUserMedia({ video: v, audio: ac }); break; }
+    catch (e) {
+      lastErr = e; if (e && (e.name === 'NotAllowedError' || e.name === 'SecurityError')) break;
+      if (v && v.deviceId) { S.deviceId = null; saveS(); }      // stale lens id: forget it and fall back
+    }
+  }
+  $('#btnOpen').disabled = false;
+  if (!stream) { try { REC.ctx.close(); } catch (e) { } REC.ctx = null; setRecUI(); fail('Camera', new Error(mediaErr(lastErr))); return; }
+  REC.stream = stream; REC.track = stream.getVideoTracks()[0];
   const ts = REC.track.getSettings ? REC.track.getSettings() : {};
-  REC.vw = ts.width; REC.vh = ts.height; REC.fps = Math.round(ts.frameRate || 30);
-  log('camera', ts.width + 'x' + ts.height + '@' + REC.fps, 'audio tracks', REC.stream.getAudioTracks().length);
-  const pv = $('#preview'); pv.srcObject = REC.stream; pv.play().catch(() => { });
-  if (!REC.stream.getAudioTracks().length) toast('No microphone track — strike detection will not work. Use “Mark swing”.', 'err');
+  REC.vw = ts.width; REC.vh = ts.height; REC.fps = Math.round(ts.frameRate || 30); REC.facing = ts.facingMode || S.camera;
+  log('camera', ts.width + 'x' + ts.height + '@' + REC.fps, 'facing', REC.facing, 'audio tracks', stream.getAudioTracks().length);
+  const pv = $('#preview'); pv.srcObject = stream; pv.play().catch(() => { });
+  if (!stream.getAudioTracks().length) toast('No microphone track — strike detection will not work. Use “Mark swing”.', 'err');
   else {
-    const src = REC.ctx.createMediaStreamSource(REC.stream);
+    const src = REC.ctx.createMediaStreamSource(stream);
     REC.an = REC.ctx.createAnalyser(); REC.an.fftSize = 2048; REC.an.smoothingTimeConstant = 0;
     const g = REC.ctx.createGain(); g.gain.value = 0;       // silent sink so the graph is always pulled
     src.connect(REC.an); REC.an.connect(g); g.connect(REC.ctx.destination);
@@ -762,25 +805,79 @@ async function startRec() {
       document.addEventListener('touchend', f); document.addEventListener('click', f);
     }
   }
+  REC.poll = setInterval(audioTick, 15);
+  wake(true);
+  await populateLenses(); setupZoom();
+  if (S.autoFull) setFull(true);
+  setRecUI();
+}
+async function populateLenses() {
+  let devs = [];
+  try { devs = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput'); } catch (e) { log('enumerateDevices', e.message); }
+  const sel = $('#sLens'), cur = REC.track && REC.track.getSettings ? REC.track.getSettings().deviceId : null;
+  sel.innerHTML = devs.map((d, i) => `<option value="${esc(d.deviceId)}"${d.deviceId === cur ? ' selected' : ''}>${esc(d.label || ('Camera ' + (i + 1)))}</option>`).join('');
+  $('#lensRow').hidden = devs.length < 2;
+  log('lenses:', devs.map(d => d.label || '?').join(' | ') || 'none listed');
+}
+function setupZoom() {
+  const t = REC.track; let cap = null;
+  try { cap = t.getCapabilities && t.getCapabilities(); } catch (e) { }
+  const z = cap && cap.zoom;
+  if (z && isFinite(z.min) && isFinite(z.max) && z.max > z.min) {
+    const s = $('#zoom'); s.min = z.min; s.max = z.max; s.step = z.step || 0.1; REC.zoomRange = [z.min, z.max];
+    const v = (S.zoom != null && S.zoom >= z.min && S.zoom <= z.max) ? S.zoom : ((t.getSettings && t.getSettings().zoom) || z.min);
+    s.value = v; applyZoom(v, true);
+    $('#zoomRow').hidden = false; $('#zoomNote').hidden = true;
+  } else { REC.zoomRange = null; $('#zoomRow').hidden = true; $('#zoomNote').hidden = false; }
+  log('zoom capability:', z ? JSON.stringify(z) : 'not exposed');
+}
+async function applyZoom(v, quiet) {
+  if (!REC.track) return;
+  try { await REC.track.applyConstraints({ advanced: [{ zoom: +v }] }); $('#zoomVal').textContent = (+v).toFixed(1) + '×'; if (!quiet) { S.zoom = +v; saveS(); } }
+  catch (e) { log('zoom failed:', e.message); }
+}
+function setFull(on) {
+  const st = $('#camStage'); st.classList.toggle('full', on); document.body.classList.toggle('noscroll', on);
+  if (!on) st.classList.remove('hudHidden');
+  $('#btnFull').textContent = on ? '✕ Exit full screen' : '⛶ Full screen';
+  const phone = /iPhone|iPod/.test(navigator.userAgent);      // iPhone Safari has no element fullscreen: the fixed overlay is the full screen
+  try {
+    if (on && st.requestFullscreen && !phone) { REC.nativeFull = true; st.requestFullscreen().catch(() => { REC.nativeFull = false; }); }
+    else if (!on && document.fullscreenElement) { REC.nativeFull = false; document.exitFullscreen().catch(() => { }); }
+  } catch (e) { }
+  setTimeout(() => window.scrollTo(0, 0), 50);
+}
+function layoutGuides() {                                        // keep the head/feet guides on the real camera image (it is letterboxed inside the screen)
+  const wrap = $('#camStage .camwrap'), v = $('#preview'), g = $('#guides');
+  const vw = v.videoWidth, vh = v.videoHeight, cw = wrap.clientWidth, ch = wrap.clientHeight;
+  if (!vw || !vh || !cw || !ch) { g.style.left = g.style.top = g.style.width = g.style.height = ''; return; }
+  const s = Math.min(cw / vw, ch / vh), w = vw * s, h = vh * s;
+  g.style.right = 'auto'; g.style.bottom = 'auto';
+  g.style.left = ((cw - w) / 2) + 'px'; g.style.top = ((ch - h) / 2) + 'px'; g.style.width = w + 'px'; g.style.height = h + 'px';
+}
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && REC.nativeFull) { REC.nativeFull = false; setFull(false); } });
+function startListening() {
+  if (!REC.stream || REC.running) return;
   REC.mime = pickMime(); REC.session = sessionName(); REC.count = 0; REC.floor = 0.003; REC.lastImpact = 0;
   REC.running = true; REC.loops = [{ cur: null, timer: null }, { cur: null, timer: null }];
   loopBegin(REC.loops[0]);
   REC.timers.push(setTimeout(() => loopBegin(REC.loops[1]), SEG_MS / 2));   // 5 s stagger
-  REC.poll = setInterval(audioTick, 15);
-  wake(true); setRecUI();
-  log('recording started', REC.mime || '(default mime)', REC.session);
+  setRecUI();
+  log('listening started', REC.mime || '(default mime)', REC.session);
 }
 function sessionName() { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes()) + (S.name ? ' · ' + S.name : ''); }
 function loopBegin(L) {
   if (!REC.running) return;
-  const c = { mr: null, chunks: [], t0: 0, tStop: 0, impacts: [], started: false };
+  const c = { mr: null, chunks: [], tCall: 0, tStartEvt: 0, tStop: 0, impacts: [] };
   let mr; const opts = { videoBitsPerSecond: 4000000 }; if (REC.mime) opts.mimeType = REC.mime;
   try { mr = new MediaRecorder(REC.stream, opts); } catch (e) { try { mr = new MediaRecorder(REC.stream); } catch (e2) { fail('Recorder', e2); stopRec(); return; } }
   c.mr = mr; L.cur = c;
   mr.ondataavailable = e => { if (e.data && e.data.size) c.chunks.push(e.data); };
-  mr.onstart = () => { c.t0 = performance.now(); c.started = true; };
+  // NOTE: the 'start' event can fire ~1 s AFTER the content starts (measured in Chromium), so it is only logged, never used as the clock origin.
+  mr.onstart = () => { c.tStartEvt = performance.now(); };
   mr.onerror = e => log('MediaRecorder error', e.error && e.error.message);
   mr.onstop = () => segDone(c);
+  c.tCall = performance.now();
   try { mr.start(); } catch (e) { fail('Recorder start', e); stopRec(); return; }
   L.timer = setTimeout(() => loopRoll(L), SEG_MS);
 }
@@ -790,27 +887,44 @@ function loopRoll(L) {
   L.cur = null;
   if (REC.running) loopBegin(L);
 }
+async function blobDuration(blob) {
+  const url = URL.createObjectURL(blob), v = newVideoEl();
+  try { await loadVideo(v, url); await ensureDuration(v); return v.duration; }
+  finally { try { v.removeAttribute('src'); v.load(); } catch (e) { } v.remove(); URL.revokeObjectURL(url); }
+}
 async function segDone(c) {
   if (!c.impacts.length) return;                                    // nothing in this segment: discard
   const type = c.mr.mimeType || REC.mime || 'video/mp4';
   const blob = new Blob(c.chunks, { type });
   if (!blob.size) { log('empty segment dropped'); return; }
-  for (const off of c.impacts) await saveNewClip(blob, off, type);
+  if (!c.tStop) c.tStop = performance.now();
+  // Clock origin: the file ends when stop() was called, so start = stop - measured file duration (falls back to the start() call time)
+  let fileDur = null;
+  try { fileDur = await blobDuration(blob); } catch (e) { log('segment duration probe failed:', (e && e.message) || e); }
+  let startWall = c.tCall;
+  if (fileDur && isFinite(fileDur) && Math.abs((c.tStop - fileDur * 1000) - c.tCall) < 2500) startWall = c.tStop - fileDur * 1000;
+  const seg = { wallS: +((c.tStop - c.tCall) / 1000).toFixed(2), fileS: fileDur && isFinite(fileDur) ? +fileDur.toFixed(2) : null, startEventLagMs: c.tStartEvt ? Math.round(c.tStartEvt - c.tCall) : null, originShiftMs: Math.round(startWall - c.tCall) };
+  log('segment timing', JSON.stringify(seg));
+  for (const tp of c.impacts) {
+    const off = (tp - startWall) / 1000;
+    if (off < 0.3 || (fileDur && off > fileDur - 0.2)) { log('impact fell outside the saved file, dropped (offset ' + off.toFixed(2) + ' s)'); continue; }
+    await saveNewClip(blob, off, type, { seg });
+  }
 }
 function registerImpact(tp) {
   const cand = [];
-  for (const L of REC.loops) { const c = L.cur; if (c && c.started) cand.push({ c, off: (tp - c.t0) / 1000 }); }
+  for (const L of REC.loops) { const c = L.cur; if (c && c.tCall) cand.push({ c, off: (tp - c.tCall) / 1000 }); }
   const by = (a, b) => Math.abs(a.off - 5) - Math.abs(b.off - 5);
   let pick = cand.filter(x => x.off >= 2.5 && x.off <= 7.5).sort(by)[0];
   if (!pick) pick = cand.filter(x => x.off >= 1.2 && x.off <= 8.8).sort(by)[0];
   if (!pick) { log('impact outside every recording window (offsets ' + cand.map(x => x.off.toFixed(2)).join(', ') + ')'); return false; }
-  pick.c.impacts.push(pick.off); REC.count++;
+  pick.c.impacts.push(tp); REC.count++;                              // absolute time; converted to a file offset when the segment is saved
   flash(); setRecUI();
-  log('impact @', pick.off.toFixed(2), 's in segment');
+  log('impact @', pick.off.toFixed(2), 's after segment start (provisional)');
   return true;
 }
 function audioTick() {
-  const an = REC.an; if (!an || !REC.running) return;
+  const an = REC.an; if (!an) return;
   const buf = REC.buf, N = buf.length;
   if (an.getFloatTimeDomainData) an.getFloatTimeDomainData(buf);
   else { an.getByteTimeDomainData(REC.u8); for (let i = 0; i < N; i++) buf[i] = (REC.u8[i] - 128) / 128; }
@@ -819,22 +933,33 @@ function audioTick() {
   const rms = Math.sqrt(sum / N), thr = thrOf(S.sens), now = performance.now();
   $('#meterBar').style.transform = 'scaleX(' + Math.min(1, pk * 1.4) + ')';
   if (pk < thr) REC.floor = REC.floor * 0.99 + rms * 0.01;
-  if (pk > thr && pk > 5 * Math.max(REC.floor, 0.003) && pk / Math.max(rms, 1e-5) > 3.2 && now - REC.lastImpact > 4000) {
+  if (REC.running && pk > thr && pk > 5 * Math.max(REC.floor, 0.003) && pk / Math.max(rms, 1e-5) > 3.2 && now - REC.lastImpact > 4000) {
     REC.lastImpact = now;
     registerImpact(now - ((N - 1 - pi) / REC.ctx.sampleRate) * 1000);
   }
 }
-function stopRec(silent) {
-  if (!REC.running && !REC.stream) return;
-  REC.running = false;
-  clearInterval(REC.poll); REC.timers.forEach(clearTimeout); REC.timers = [];
+function stopListening(silent) {
+  if (!REC.running) return;
+  REC.running = false; REC.timers.forEach(clearTimeout); REC.timers = [];
   for (const L of REC.loops) { clearTimeout(L.timer); const c = L.cur; if (c && c.mr.state !== 'inactive') { c.tStop = performance.now(); try { c.mr.stop(); } catch (e) { } } L.cur = null; }
-  setTimeout(() => { if (REC.stream) REC.stream.getTracks().forEach(t => t.stop()); REC.stream = null; }, 400);
+  setRecUI();
+  if (!silent) toast(REC.count ? REC.count + ' swing(s) saved — open Review.' : 'Stopped listening.', 'ok');
+}
+function closeCamera(silent, keepFull) {
+  const wasRunning = REC.running;
+  if (wasRunning) stopListening(true);
+  clearInterval(REC.poll); REC.poll = 0;
+  const stream = REC.stream; REC.stream = null; REC.track = null;
+  const kill = () => { if (stream) stream.getTracks().forEach(t => t.stop()); };
+  if (wasRunning) setTimeout(kill, 400); else kill();         // give recorders a moment to flush their last segment
   try { REC.ctx && REC.ctx.close(); } catch (e) { } REC.ctx = null; REC.an = null;
   $('#preview').srcObject = null; $('#meterBar').style.transform = 'scaleX(0)';
-  wake(false); setRecUI();
-  if (!silent) toast(REC.count ? REC.count + ' swing(s) saved — open Review.' : 'Stopped.', 'ok');
+  $('#lensRow').hidden = true; $('#zoomRow').hidden = true; $('#zoomNote').hidden = true;
+  wake(false);
+  if (!keepFull) setFull(false);
+  setRecUI();
 }
+function stopRec(silent) { stopListening(silent); }
 async function saveNewClip(blob, offset, type, extra) {
   const clip = Object.assign({
     blob, offset, session: REC.session, club: S.club, carry: null, speed: null, note: '', view: S.view, lefty: S.lefty,
@@ -856,7 +981,7 @@ async function lastEdit() {
   c.carry = num($('#lastCarry').value); c.speed = num($('#lastSpeed').value); await saveClipRec(c);
 }
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden' && REC.running) { stopRec(true); toast('Recording stopped because Safari went to the background.', 'err'); }
+  if (document.visibilityState === 'hidden' && REC.stream) { closeCamera(true); toast('Camera closed because Safari went to the background. Reopen it when you are back.', 'err'); }
   else if (document.visibilityState === 'visible' && REC.running) wake(true);
 });
 
@@ -1498,6 +1623,7 @@ async function diagText() {
   'Service worker: ' + ('serviceWorker' in navigator) + (navigator.serviceWorker && navigator.serviceWorker.controller ? ' (active)' : ''),
   'Pose delegate in use: ' + (Pose.delegate || '(model not loaded yet)'), 'Settings: ' + JSON.stringify(S)];
   if (REC.vw) L.push('Last camera: ' + REC.vw + 'x' + REC.vh + ' @' + REC.fps + ' fps');
+  const withSeg = CLIPS.filter(c => c.seg); if (withSeg.length) L.push('Last segment timing: ' + JSON.stringify(withSeg[withSeg.length - 1].seg));
   const withPose = CLIPS.filter(c => c.pose); if (withPose.length) { const p = withPose[withPose.length - 1].pose; L.push('Last pose run: found ' + p.found + '/' + p.n + ' frames, identical-frame count ' + p.dup + ', delegate ' + p.delegate + ', video ' + p.w + 'x' + p.h); }
   return L.join('\n');
 }
@@ -1516,6 +1642,7 @@ function bindSettings() {
   m.forEach(([id, k]) => { const e = $('#' + id); e.value = S[k]; e.onchange = () => { S[k] = e.value; saveS(); }; });
   $('#sHand').value = S.lefty ? 'l' : 'r'; $('#sHand').onchange = e => { S.lefty = e.target.value === 'l'; saveS(); };
   $('#sHeight').value = S.height; $('#sHeight').onchange = e => { S.height = clamp(parseFloat(e.target.value) || 66, 48, 90); e.target.value = S.height; saveS(); };
+  $('#sAutoFull').checked = S.autoFull; $('#sAutoFull').onchange = e => { S.autoFull = e.target.checked; saveS(); };
   $('#sName').value = S.name; $('#sName').onchange = e => { S.name = e.target.value.trim(); saveS(); };
   $('#sGuides').checked = S.guides; $('#guides').hidden = !S.guides; $('#sGuides').onchange = e => { S.guides = e.target.checked; $('#guides').hidden = !S.guides; saveS(); };
   const sens = $('#sens'); sens.value = S.sens;
@@ -1527,7 +1654,16 @@ async function init() {
   $('#ver').textContent = 'v2 rebuild';
   bindSettings(); setRecUI();
   $$('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
-  $('#btnStart').onclick = () => REC.running ? stopRec() : startRec();
+  $('#btnOpen').onclick = () => REC.stream ? closeCamera() : openCamera();
+  $('#btnStart').onclick = () => REC.running ? stopListening() : startListening();
+  $('#btnFull').onclick = () => setFull(!$('#camStage').classList.contains('full'));
+  $('#sLens').onchange = e => { S.deviceId = e.target.value; saveS(); closeCamera(true, true); openCamera(S.deviceId); };
+  $('#zoom').oninput = e => applyZoom(e.target.value);
+  ['loadedmetadata', 'resize'].forEach(ev => $('#preview').addEventListener(ev, layoutGuides));
+  window.addEventListener('resize', layoutGuides);
+  if (window.ResizeObserver) new ResizeObserver(layoutGuides).observe($('#camStage .camwrap'));
+  $('#btnWide').onclick = () => { if (REC.zoomRange) { $('#zoom').value = REC.zoomRange[0]; applyZoom(REC.zoomRange[0]); } };
+  $('#camStage .camwrap').addEventListener('click', e => { const st = $('#camStage'); if (st.classList.contains('full') && !e.target.closest('button')) st.classList.toggle('hudHidden'); });
   $('#btnMark').onclick = () => { if (!registerImpact(performance.now() - 2000)) toast('Could not place that swing in a recording window — try again.', 'err'); };
   $('#fileIn').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) { await importFiles(fs); showTab('review'); } };
   $('#btnLoadModel').onclick = async () => { $('#modelState').textContent = 'Loading…'; try { await heavy(() => Pose.load(s => { $('#modelState').textContent = s; })); } catch (e) { $('#modelState').textContent = 'Failed.'; fail('Model', e); } };
