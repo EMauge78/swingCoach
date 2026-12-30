@@ -330,6 +330,12 @@ function ang3(f, a, b, c) {
   return Math.acos(Math.max(-1, Math.min(1, (A[0] * C[0] + A[1] * C[1] + A[2] * C[2]) / (na * nc)))) * R2D;
 }
 
+function ang2(f, a, b, c, ar) {
+  const ax = (f.lm[a * 4] - f.lm[b * 4]) * ar, ay = f.lm[a * 4 + 1] - f.lm[b * 4 + 1], cx = (f.lm[c * 4] - f.lm[b * 4]) * ar, cy = f.lm[c * 4 + 1] - f.lm[b * 4 + 1];
+  const na = Math.hypot(ax, ay), nc = Math.hypot(cx, cy);
+  if (na < 1e-6 || nc < 1e-6) return NaN;
+  return Math.acos(Math.max(-1, Math.min(1, (ax * cx + ay * cy) / (na * nc)))) * R2D;
+}
 const PHASE_LABEL = { address: 'Address', takeaway: 'Takeaway', top: 'Top', delivery: 'Delivery', impact: 'Impact', finish: 'Finish' };
 
 /* o: {view:'dtl'|'face', lefty, ar (w/h), impactT (clip seconds, from audio), heightIn, ball:{x,y}|null (normalised)} */
@@ -362,6 +368,7 @@ function analyze(raw, o) {
     const a = Math.max(0, i - 1), b = Math.min(n - 1, i + 1);
     return dist2(hands[b], hands[a]) / torso / ((b - a) * dt);
   });                                                              // torso lengths per second
+  sp[0] = sp[1]; sp[n - 1] = sp[n - 2];                              // one-sided differences at the clip edges are artefacts
 
   /* ---- phases ---- */
   const impT = (o.impactT == null || !isFinite(o.impactT)) ? fr[Math.min(n - 1, Math.round(2.4 / dt))].t : o.impactT;
@@ -373,23 +380,23 @@ function analyze(raw, o) {
   if (top <= lo + 1) warn.push('Top of backswing is at the edge of the window — the audio impact time may be wrong.');
   if (top < 6) return { ok: false, error: 'No backswing found before the top: either the clip starts too late, or the golfer was lost for a long stretch of the backswing (check framing and lighting).' };
 
-  // address: walk back past the fast part of the backswing, then find the last still run
-  const STILL = 0.4, need = Math.max(3, Math.round(0.15 / dt));
-  let vmax = 0; for (let i = 0; i <= top; i++) vmax = Math.max(vmax, sp[i]);
-  const FAST = Math.max(0.45, 0.35 * vmax);
-  let kf = -1; for (let k = top - 1; k >= 0; k--) if (sp[k] >= FAST) { kf = k; break; }
+  // Takeaway start = first sustained fast-hand frame. (Hand speed jitters 0.2-0.5 torso/s even when set up, so a "still run" test fails;
+  // measured on a real swing.) Address = the still frames just before that.
+  const need = Math.max(3, Math.round(0.12 / dt));
+  const spm = sp.map((v, i) => median(sp.slice(Math.max(0, i - 2), Math.min(n, i + 3))));       // 5-frame median: removes one-frame spikes
+  let vmax = 0; for (let i = 0; i <= top; i++) vmax = Math.max(vmax, spm[i]);
+  const FAST = Math.max(0.45, 0.35 * vmax), START = clamp(0.12 * vmax, 0.6, 1.2);
+  let kf = -1; for (let k = top - 1; k >= 0; k--) if (spm[k] >= FAST) { kf = k; break; }
   if (kf < 0) kf = top - 1;
-  let addrEnd = -1;
-  for (let k = kf; k >= need - 1; k--) {
-    let ok = true; for (let j = 0; j < need; j++) if (sp[k - j] > STILL) { ok = false; break; }
-    if (ok) { addrEnd = k; break; }
-  }
-  if (addrEnd < 0) { addrEnd = Math.max(need - 1, idxAt(fr, fr[top].t - 1.0)); warn.push('No clear still address position found; using an estimate (start the clip with a settled setup).'); }
-  const aLo = addrEnd - need + 1, aHi = addrEnd;
+  let iStart = kf;
+  while (iStart > 0 && Math.max(spm[iStart - 1], iStart > 1 ? spm[iStart - 2] : 0) >= START) iStart--;
+  let aHi = iStart - 1, aLo = aHi - need + 1;
+  if (aLo < 0) { aLo = 0; aHi = Math.max(aLo, Math.min(aHi, need - 1)); warn.push('The clip starts almost at the takeaway - begin recording a second or so earlier so the address position is captured.'); }
   const meanPt = (arr, l, h) => { let x = 0, y = 0, c = 0; for (let i = l; i <= h; i++) { x += arr[i].x; y += arr[i].y; c++; } return { x: x / c, y: y / c }; };
   const Ha = meanPt(hands, aLo, aHi);
+  let spread = 0; for (let k = aLo; k <= aHi; k++) spread = Math.max(spread, dist2(hands[k], Ha) / torso);
+  if (spread > 0.15) warn.push('Hands were still moving before the takeaway (waggle / fidgeting): the address position and tempo start are approximate.');
   const iAddr = Math.round((aLo + aHi) / 2);
-  let iStart = aHi; for (let k = aHi + 1; k <= top; k++) if (dist2(hands[k], Ha) / torso > 0.03) { iStart = k; break; }
   if (iStart >= top) iStart = Math.max(aHi, top - 2);
   const cum = [0]; for (let k = iStart + 1; k <= top; k++) cum.push(cum[cum.length - 1] + dist2(hands[k], hands[k - 1]));
   const tot = cum[cum.length - 1]; let iTake = iStart;
@@ -448,7 +455,7 @@ function analyze(raw, o) {
   const gy = avgR(aLo, aHi, k => feetY[k]);
   let B, ballSrc = 'estimate';
   if (o.ball && isFinite(o.ball.x) && isFinite(o.ball.y)) { B = { x: o.ball.x * ar, y: o.ball.y }; ballSrc = 'user'; }
-  else if (view === 'dtl') B = { x: Ha.x + dir * (gy - Ha.y) / Math.tan(62 * D2R), y: gy };
+  else if (view === 'dtl') B = { x: Ha.x + dir * (gy - Ha.y) / Math.tan(56 * D2R), y: gy };
   else B = { x: ank0.x, y: gy };
   const nz = p => ({ x: p.x / ar, y: p.y });
   const ext = (b, a, yUp) => { const s = (b.y - yUp) / (b.y - a.y); return { x: b.x + (a.x - b.x) * s, y: yUp }; };
@@ -473,15 +480,18 @@ function analyze(raw, o) {
     const yawH = k => Math.atan2(fr[k].wl[24 * 3 + 2] - fr[k].wl[23 * 3 + 2], fr[k].wl[24 * 3] - fr[k].wl[23 * 3]);
     const cmean = fn => { let s = 0, c = 0; for (let k = aLo; k <= aHi; k++) { const a = fn(k); s += Math.sin(a); c += Math.cos(a); } return Math.atan2(s, c); };
     const sa = cmean(yawS), ha = cmean(yawH);
-    const sT = avgK(top, 1, k => Math.abs(angDiffRad(sa, yawS(k))) * R2D);
-    const hT = avgK(top, 1, k => Math.abs(angDiffRad(ha, yawH(k))) * R2D);
-    put('shoulderTurn', sT); put('hipTurn', hT); put('xFactor', sT - hT);
+    const w0 = Math.max(0, top - Math.round(0.15 / dt)), w1 = Math.min(n - 1, top + 1);   // peak turn near the top: robust to a frame or two of timing error
+    let sT = 0, hT = 0, xF = -1e9;
+    for (let k = w0; k <= w1; k++) { const s = Math.abs(angDiffRad(sa, yawS(k))) * R2D, h = Math.abs(angDiffRad(ha, yawH(k))) * R2D; sT = Math.max(sT, s); hT = Math.max(hT, h); xF = Math.max(xF, s - h); }
+    put('shoulderTurn', sT); put('hipTurn', hT); put('xFactor', xF);
     const L = lefty ? [12, 14, 16] : [11, 13, 15];
     put('leadArm', avgK(top, 1, k => ang3(fr[k], L[0], L[1], L[2])));
-    const T = lefty ? [23, 25, 27] : [24, 26, 28];
-    put('trailKnee', avgK(top, 1, k => ang3(fr[k], T[0], T[1], T[2])) - avgR(aLo, aHi, k => ang3(fr[k], T[0], T[1], T[2])));
   } else warn.push('No 3D world landmarks in this clip — turn / arm / knee metrics skipped.');
-  if (view === 'dtl') {
+  {
+    const T = lefty ? [23, 25, 27] : [24, 26, 28];
+    const kneeA = view === 'dtl' ? (k => ang2(fr[k], T[0], T[1], T[2], ar)) : (hasWorld ? (k => ang3(fr[k], T[0], T[1], T[2])) : null);   // DTL: 2D is steadier than the depth-based 3D angle
+    if (kneeA) put('trailKnee', avgK(top, 1, kneeA) - avgR(aLo, aHi, kneeA));
+  }  if (view === 'dtl') {
     const tilt = k => Math.atan2(dir * (sh[k].x - hip[k].x), -(sh[k].y - hip[k].y)) * R2D;
     put('spineLoss', avgR(aLo, aHi, tilt) - avgK(iImp, 1, tilt));
     put('earlyExt', toIn(dir * (avgK(iImp, 1, relHip) - relHip0)));
@@ -512,6 +522,8 @@ function analyze(raw, o) {
 }
 
 /* ---- target ranges + advice (RULES OF THUMB written from general coaching knowledge, not validated) ---- */
+/* NOTE: shoulder/hip turn and X-factor ranges describe the model's 3D READING, which under-reads real turn (one real DTL swing with a visibly full turn read shoulder ~66 / hip ~36 deg).
+   They were anchored on that single swing (tests/real_swing_pose.json) - recalibrate with more swings. Head-rise has +-2 in of noise from head rotation. */
 const SPEC = {
   tempo: {
     label: 'Tempo (back : down)', suffix: ' : 1', dec: 1, g: [2.4, 3.6], y: [1.8, 4.6], w: 1.2, views: ['dtl', 'face'],
@@ -529,7 +541,7 @@ const SPEC = {
     { n: 'Head-against-wall', d: 'Stand a club-length from a wall, lightly touch the back of your head to a folded towel on it, turn back and through.', r: '2 sets of 8 slow swings' }]
   },
   headRise: {
-    label: 'Head rise at impact', unit: 'in', dec: 1, g: [-3, 2], y: [-5, 3.5], w: 0.8, views: ['dtl', 'face'],
+    label: 'Head rise at impact', unit: 'in', dec: 1, g: [-3, 2], y: [-6.5, 3.5], w: 0.8, views: ['dtl', 'face'],
     good: 'Your head height holds through impact.',
     lo: 'Your head drops noticeably (squatting / dipping). Keep your knee flex constant and stay tall through the turn.',
     hi: 'Your head rises toward impact — standing up, which leads to thin and topped shots. Keep your chest pointing at the ball longer.',
@@ -537,7 +549,7 @@ const SPEC = {
     { n: 'Chest-to-ball hold', d: 'Slow-motion swings freezing at impact; check your chest still points at the ball and your head is level.', r: '10 reps' }]
   },
   shoulderTurn: {
-    label: 'Shoulder turn (top)', unit: '°', dec: 0, g: [75, 105], y: [60, 120], w: 1.0, views: ['dtl', 'face'],
+    label: 'Shoulder turn (top)', unit: '°', dec: 0, g: [55, 100], y: [40, 115], w: 1.0, views: ['dtl', 'face'],
     good: 'Good shoulder turn for stored power (note: 3D estimates tend to under-read).',
     lo: 'Limited shoulder turn — you are probably arm-swinging. Turn your chest until your back faces the target while your lead arm stays across the chest.',
     hi: 'Very large shoulder turn — risk of losing connection and a long, loose backswing. Shorten to where you can stay balanced.',
@@ -545,14 +557,14 @@ const SPEC = {
     { n: 'Club-across-shoulders', d: 'Hold a club across your shoulders in your setup posture; turn so the grip end points at the ball.', r: '10 reps' }]
   },
   hipTurn: {
-    label: 'Hip turn (top)', unit: '°', dec: 0, g: [35, 60], y: [25, 70], w: 0.7, views: ['dtl', 'face'],
+    label: 'Hip turn (top)', unit: '°', dec: 0, g: [25, 55], y: [15, 65], w: 0.7, views: ['dtl', 'face'],
     good: 'Hip turn is in a healthy range.',
     lo: 'Hips barely turn — often feels stiff and puts strain on the back. Let the trail hip rotate back (without sliding).',
     hi: 'Hips over-rotate and give up resistance against the shoulders. Feel the trail knee and hip stay braced.',
     drills: [{ n: 'Club-across-belt turn', d: 'Club across your belt line; turn back until it points at the ball while the trail hip stays over the trail foot.', r: '10 reps' }]
   },
   xFactor: {
-    label: 'X-factor (sh – hip)', unit: '°', dec: 0, g: [25, 55], y: [15, 65], w: 0.7, views: ['dtl', 'face'],
+    label: 'X-factor (sh – hip)', unit: '°', dec: 0, g: [20, 55], y: [10, 65], w: 0.7, views: ['dtl', 'face'],
     good: 'Good separation between shoulders and hips at the top.',
     lo: 'Shoulders and hips turn together, so you store little coil. Turn the shoulders more than the hips on the way back.',
     hi: 'Big separation — powerful but easy to over-stretch. Make sure the hips are not stuck.',
