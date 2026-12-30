@@ -2,10 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Swing Cam">
+<meta name="format-detection" content="telephone=no">
 <meta name="theme-color" content="#0b1410">
 <title>Swing Cam</title>
 <!--
@@ -18,31 +20,35 @@
 :root{--bg:#0b1410;--panel:#13211a;--panel2:#1b2f25;--line:#2a4636;--txt:#e8f1ec;--mut:#8fa89a;--acc:#34d399;--g:#22c55e;--y:#eab308;--r:#ef4444;--blue:#38bdf8}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 [hidden]{display:none!important}
-html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.4 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;-webkit-text-size-adjust:100%;touch-action:manipulation;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+input,textarea,pre,.sumbox{-webkit-user-select:text;user-select:text}
+button,nav,summary{touch-action:manipulation}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) calc(64px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
-h1{font-size:18px;margin:0;padding:12px 14px 4px}
+h1{font-size:18px;margin:0;padding:10px 14px 2px}
 h2{font-size:16px;margin:14px 0 6px}
 main{max-width:820px;margin:0 auto;padding:0 12px}
 .tab{display:none}.tab.active{display:block}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0f1c15;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:20}
-nav button{flex:1;border:0;border-radius:0;background:none;color:var(--mut);min-height:54px;font-weight:600}
+nav button{flex:1;border:0;border-radius:0;background:none;color:var(--mut);min-height:58px;font-weight:600;font-size:15px}
 nav button.active{color:var(--acc);box-shadow:inset 0 2px 0 var(--acc)}
-button{font:inherit;color:var(--txt);background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-height:42px;cursor:pointer}
+button{font:inherit;color:var(--txt);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 14px;min-height:46px;cursor:pointer}
+button:active{filter:brightness(1.25)}
+button.big{width:100%;min-height:60px;font-size:19px;border-radius:14px}
 button:disabled{opacity:.45}
 button.primary{background:var(--acc);color:#06241a;border-color:var(--acc);font-weight:700}
 button.danger{border-color:#7f1d1d;color:#fca5a5}
-button.sm{min-height:34px;padding:4px 10px;font-size:13px}
+button.sm{min-height:42px;padding:4px 12px;font-size:14px}
 button.on{background:#24523d;border-color:var(--acc)}
-input,select,textarea{font:inherit;font-size:16px;color:var(--txt);background:#0e1914;border:1px solid var(--line);border-radius:8px;padding:8px;min-height:40px;max-width:100%}
-input[type=range]{padding:0;width:100%;min-height:30px}
-input[type=checkbox]{min-height:0;width:20px;height:20px}
+input,select,textarea{font:inherit;font-size:16px;color:var(--txt);background:#0e1914;border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-height:46px;max-width:100%}
+input[type=range]{padding:0;width:100%;min-height:40px}
+input[type=checkbox]{min-height:0;width:24px;height:24px}
 label{display:block;color:var(--mut);font-size:13px}
 label>input,label>select{display:block;width:100%;margin-top:3px}
-label.inl{display:inline-flex;align-items:center;gap:6px;color:var(--txt)}
-label.inl>input{display:inline-block;width:20px;margin:0}
+label.inl{display:flex;align-items:center;gap:10px;color:var(--txt);min-height:46px}
+label.inl>input{display:inline-block;width:24px;margin:0;flex:none}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
-.row{display:flex;gap:8px;align-items:center;margin:8px 0}.row.wrap{flex-wrap:wrap}
+.row{display:flex;gap:10px;align-items:center;margin:8px 0}.row.wrap{flex-wrap:wrap}
 .muted{color:var(--mut)}.small{font-size:12px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0}
 .warn{color:#fde68a;background:#3a3210;border:1px solid #6b5a14;border-radius:8px;padding:6px 8px;margin:6px 0;font-size:13px}
@@ -53,9 +59,9 @@ label.inl>input{display:inline-block;width:20px;margin:0}
 .camwrap video.mirror{transform:scaleX(-1)}
 #camMsg[hidden]{display:none}
 #camMsg{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px;color:var(--mut)}
-#camStage{position:relative}
+#camStage{display:none}
 #hudMini{margin-top:6px}
-#btnFull{position:absolute;top:8px;right:8px;z-index:4;background:rgba(0,0,0,.55)}
+#btnFull{position:absolute;top:8px;right:8px;z-index:9;background:rgba(0,0,0,.6);min-height:44px}
 #guides{position:absolute;inset:0;pointer-events:none}
 #guides .gl{position:absolute;left:0;right:0;height:0;border-top:1.5px dashed rgba(52,211,153,.8)}
 #guides .gt{top:7%}#guides .gb{top:93%}
@@ -63,7 +69,7 @@ label.inl>input{display:inline-block;width:20px;margin:0}
 #guides .gb b{top:auto;bottom:3px}
 #guides .gv{position:absolute;top:0;bottom:0;left:50%;border-left:1px dashed rgba(255,255,255,.3)}
 body.noscroll{overflow:hidden}
-#camStage.full{position:fixed;left:0;top:0;right:0;bottom:0;z-index:70;background:#000;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+#camStage.full{display:flex;position:fixed;left:0;top:0;right:0;bottom:0;z-index:70;background:#000;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) 0 env(safe-area-inset-left)}
 #camStage.full .camwrap{flex:1;min-height:0;aspect-ratio:auto;border-radius:0;margin:0}
 #camStage.full #hudMini{position:absolute;top:env(safe-area-inset-top);left:0;right:0;z-index:5;margin:0;padding:6px 120px 6px 10px;background:rgba(0,0,0,.55);color:#fff}
 #camStage.full #hudMini .meter{margin:4px 0 0}
@@ -79,14 +85,14 @@ body.noscroll{overflow:hidden}
 #meterThr{position:absolute;top:0;bottom:0;width:2px;background:#fff;left:50%}
 /* review */
 .sess{background:var(--panel);border:1px solid var(--line);border-radius:12px;margin:10px 0;padding:0 10px}
-.sess>summary{padding:12px 4px;cursor:pointer;list-style:none}
+.sess>summary{padding:14px 4px;min-height:46px;cursor:pointer;list-style:none}
 .sess>summary::-webkit-details-marker{display:none}
 .sbar{display:flex;gap:6px;flex-wrap:wrap;padding-bottom:8px}
 .sumbox{background:#0e1914;border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:8px;font-size:14px}
 .card{background:var(--panel2);border:1px solid var(--line);border-radius:12px;margin:8px 0;overflow:hidden}
 .chead{display:flex;align-items:center;gap:8px;padding:6px 8px;cursor:pointer}
 .ctitle{flex:1;min-width:0}
-.star{background:none;border:0;font-size:24px;min-height:40px;padding:0 6px;color:var(--mut)}.star.on{color:#fbbf24}
+.star{background:none;border:0;font-size:26px;min-height:46px;min-width:46px;padding:0 6px;color:var(--mut)}.star.on{color:#fbbf24}
 .badge{min-width:40px;text-align:center;font-weight:800;border-radius:8px;padding:4px 8px;color:#06120c}
 .badge.g{background:var(--g)}.badge.y{background:var(--y)}.badge.r{background:var(--r)}.badge.n{background:#33473c;color:var(--mut)}
 .cbody{padding:8px 10px 12px;border-top:1px solid var(--line)}
@@ -96,9 +102,9 @@ body.noscroll{overflow:hidden}
 .vwrap canvas{pointer-events:none}
 .vwrap canvas.pick{pointer-events:auto;cursor:crosshair;outline:2px solid var(--y);outline-offset:-2px}
 .vmsg{position:absolute;left:8px;bottom:6px;font-size:12px;color:#fde68a;text-shadow:0 1px 2px #000;pointer-events:none}
-.ctl{display:flex;gap:6px;margin:8px 0}.ctl button{flex:1;padding:6px 2px}
+.ctl{display:flex;gap:6px;margin:8px 0}.ctl button{flex:1;padding:6px 2px;min-height:50px}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
-.chip{border-radius:16px;min-height:32px;padding:3px 10px;font-size:13px}
+.chip{border-radius:20px;min-height:40px;padding:4px 14px;font-size:14px}
 table.m{width:100%;border-collapse:collapse;font-size:14px}
 table.m td{padding:5px 4px;border-bottom:1px solid var(--line);vertical-align:top}
 table.m td:nth-child(2){white-space:nowrap;font-weight:700}
@@ -127,13 +133,17 @@ a{color:var(--blue)}
 
 <!-- ============ RECORD ============ -->
 <section id="tab-record" class="tab active">
+  <div class="panel" style="margin-top:12px">
+    <button id="btnOpen" class="primary big">📷 Open camera</button>
+    <div id="sessStatus" class="muted small" style="margin-top:8px;text-align:center">Set up below, then open the camera. It opens full screen and listens for the strike.</div>
+  </div>
   <div id="camStage">
     <div class="camwrap">
       <video id="preview" playsinline muted autoplay></video>
       <div id="guides" hidden><i class="gl gt"><b>TOP OF HEAD / CLUB</b></i><i class="gl gb"><b>FEET</b></i><i class="gv"></i></div>
       <div id="flash"></div>
-      <div id="camMsg">Tap <b>&nbsp;Open camera&nbsp;</b> to enable the camera + microphone.<br>Frame the shot full screen, then tap Start listening.</div>
-      <button id="btnFull" class="sm">⛶ Full screen</button>
+      <div id="camMsg">Starting camera…</div>
+      <button id="btnFull" class="sm">✕ Done</button>
     </div>
     <div id="hudMini">
       <div id="recStatus" class="small">Camera closed.</div>
@@ -141,7 +151,6 @@ a{color:var(--blue)}
     </div>
     <div id="camHud">
       <div class="row">
-        <button id="btnOpen" style="flex:1">Open camera</button>
         <button id="btnStart" class="primary" disabled style="flex:2;font-size:17px">● Start listening</button>
         <button id="btnMark" disabled style="flex:1">Mark swing</button>
       </div>
@@ -165,7 +174,7 @@ a{color:var(--blue)}
   <details class="panel" open>
     <summary><b>Setup</b></summary>
     <div class="grid2" style="margin-top:8px">
-      <label>Camera angle<select id="sView"><option value="dtl">Down-the-line (behind)</option><option value="face">Face-on (front)</option></select></label>
+      <label>Camera angle<select id="sView"><option value="dtl">Down-the-line</option><option value="face">Face-on</option></select></label>
       <label>Handedness<select id="sHand"><option value="r">Right-handed</option><option value="l">Left-handed</option></select></label>
       <label>Height (inches)<input id="sHeight" type="number" inputmode="decimal" min="48" max="90" step="0.5"></label>
       <label>Club<select id="sClub"></select></label>
@@ -174,10 +183,9 @@ a{color:var(--blue)}
     </div>
     <label style="margin-top:8px">Session name (optional)<input id="sName" type="text" placeholder="e.g. Shed – 7 iron work"></label>
     <label class="inl" style="margin-top:8px"><input id="sGuides" type="checkbox">Framing guides (head / feet lines)</label>
-    <label class="inl" style="margin-top:8px"><input id="sAutoFull" type="checkbox">Open camera in full screen</label>
   </details>
   <div class="panel muted small">
-    <b>Tips.</b> Whole golfer + club head visible, steady phone, good light, plain background. Lock the phone's rotation <i>before</i> you open the camera. For a true edge-to-edge view with no Safari bars, use Share ▸ Add to Home Screen and open Swing Cam from the Home Screen icon. Keep the screen on (the app requests it). Down-the-line: camera ~hand height, behind the ball on the target line. Face-on: camera ~hand height, square to the stance. Only clips containing a detected strike are kept; everything else is discarded.
+    <b>Tips.</b> Whole golfer + club head visible, steady phone, good light, plain background. Lock the phone's rotation <i>before</i> you open the camera. For an app-like view with no Safari bars, use Share ▸ Add to Home Screen and open Swing Cam from the Home Screen icon. Keep the screen on (the app requests it). Down-the-line: camera ~hand height, behind the ball on the target line. Face-on: camera ~hand height, square to the stance. Only clips containing a detected strike are kept; everything else is discarded.
   </div>
 </section>
 
@@ -221,7 +229,7 @@ a{color:var(--blue)}
 </main>
 
 <nav>
-  <button data-tab="record" class="active">Record</button>
+  <button data-tab="record" class="active">Session</button>
   <button data-tab="review">Review<span id="navCount"></span></button>
   <button data-tab="tools">Tools</button>
 </nav>
@@ -246,7 +254,7 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } }
 };
-const DEF = { view: 'dtl', lefty: false, height: 66, club: '7 Iron', camera: 'environment', fps: 30, sens: 6, guides: true, delegate: 'auto', model: 'full', name: '', deviceId: null, zoom: null, autoFull: true };
+const DEF = { view: 'dtl', lefty: false, height: 66, club: '7 Iron', camera: 'environment', fps: 30, sens: 6, guides: true, delegate: 'auto', model: 'full', name: '', deviceId: null, zoom: null };
 const S = Object.assign({}, DEF, LS.get('swingcam.settings', {}));
 const saveS = () => LS.set('swingcam.settings', S);
 const CLUBS = ['Driver', '3 Wood', '5 Wood', 'Hybrid', '4 Iron', '5 Iron', '6 Iron', '7 Iron', '8 Iron', '9 Iron', 'PW', 'GW', 'SW', 'LW'];
@@ -757,8 +765,8 @@ function mediaErr(e) {
 }
 function setRecUI() {
   const open = !!REC.stream, on = REC.running;
-  $('#btnOpen').textContent = open ? 'Close camera' : 'Open camera';
   $('#btnOpen').disabled = on;
+  $('#sessStatus').textContent = REC.count ? REC.count + ' swing' + (REC.count === 1 ? '' : 's') + ' saved this session — enter Garmin numbers below, or open Review.' : 'Set up below, then open the camera. It opens full screen and listens for the strike.';
   $('#btnStart').textContent = on ? '■ Stop' : '● Start listening';
   $('#btnStart').classList.toggle('primary', !on); $('#btnStart').classList.toggle('danger', on);
   $('#btnStart').disabled = !open;
@@ -781,7 +789,7 @@ async function openCamera(deviceId) {
   const AC = window.AudioContext || window.webkitAudioContext;
   // iOS: create + resume the AudioContext synchronously inside the tap, before any await
   try { REC.ctx = new AC(); REC.ctx.resume && REC.ctx.resume(); } catch (e) { fail('Audio', e); return; }
-  $('#btnOpen').disabled = true;
+  $('#btnOpen').disabled = true; setFull(true);
   const base = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: +S.fps || 30 } };
   const ac = { echoCancellation: false, noiseSuppression: false, autoGainControl: false };
   const wantId = deviceId || S.deviceId || null;
@@ -798,7 +806,7 @@ async function openCamera(deviceId) {
     }
   }
   $('#btnOpen').disabled = false;
-  if (!stream) { try { REC.ctx.close(); } catch (e) { } REC.ctx = null; setRecUI(); fail('Camera', new Error(mediaErr(lastErr))); return; }
+  if (!stream) { try { REC.ctx.close(); } catch (e) { } REC.ctx = null; setFull(false); setRecUI(); fail('Camera', new Error(mediaErr(lastErr))); return; }
   REC.stream = stream; REC.track = stream.getVideoTracks()[0];
   const ts = REC.track.getSettings ? REC.track.getSettings() : {};
   REC.vw = ts.width; REC.vh = ts.height; REC.fps = Math.round(ts.frameRate || 30); REC.facing = ts.facingMode || S.camera;
@@ -820,7 +828,6 @@ async function openCamera(deviceId) {
   REC.poll = setInterval(audioTick, 15);
   wake(true);
   await populateLenses(); setupZoom();
-  if (S.autoFull) setFull(true);
   setRecUI();
 }
 async function populateLenses() {
@@ -851,7 +858,6 @@ async function applyZoom(v, quiet) {
 function setFull(on) {
   const st = $('#camStage'); st.classList.toggle('full', on); document.body.classList.toggle('noscroll', on);
   if (!on) st.classList.remove('hudHidden');
-  $('#btnFull').textContent = on ? '✕ Exit full screen' : '⛶ Full screen';
   const phone = /iPhone|iPod/.test(navigator.userAgent);      // iPhone Safari has no element fullscreen: the fixed overlay is the full screen
   try {
     if (on && st.requestFullscreen && !phone) { REC.nativeFull = true; st.requestFullscreen().catch(() => { REC.nativeFull = false; }); }
@@ -1654,7 +1660,6 @@ function bindSettings() {
   m.forEach(([id, k]) => { const e = $('#' + id); e.value = S[k]; e.onchange = () => { S[k] = e.value; saveS(); }; });
   $('#sHand').value = S.lefty ? 'l' : 'r'; $('#sHand').onchange = e => { S.lefty = e.target.value === 'l'; saveS(); };
   $('#sHeight').value = S.height; $('#sHeight').onchange = e => { S.height = clamp(parseFloat(e.target.value) || 66, 48, 90); e.target.value = S.height; saveS(); };
-  $('#sAutoFull').checked = S.autoFull; $('#sAutoFull').onchange = e => { S.autoFull = e.target.checked; saveS(); };
   $('#sName').value = S.name; $('#sName').onchange = e => { S.name = e.target.value.trim(); saveS(); };
   $('#sGuides').checked = S.guides; $('#guides').hidden = !S.guides; $('#sGuides').onchange = e => { S.guides = e.target.checked; $('#guides').hidden = !S.guides; saveS(); };
   const sens = $('#sens'); sens.value = S.sens;
@@ -1666,16 +1671,16 @@ async function init() {
   $('#ver').textContent = 'v2 rebuild';
   bindSettings(); setRecUI();
   $$('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
-  $('#btnOpen').onclick = () => REC.stream ? closeCamera() : openCamera();
+  $('#btnOpen').onclick = () => REC.stream ? setFull(true) : openCamera();
   $('#btnStart').onclick = () => REC.running ? stopListening() : startListening();
-  $('#btnFull').onclick = () => setFull(!$('#camStage').classList.contains('full'));
+  $('#btnFull').onclick = () => { if (REC.running && !confirm('Stop listening and close the camera?')) return; closeCamera(); };
   $('#sLens').onchange = e => { S.deviceId = e.target.value; saveS(); closeCamera(true, true); openCamera(S.deviceId); };
   $('#zoom').oninput = e => applyZoom(e.target.value);
   ['loadedmetadata', 'resize'].forEach(ev => $('#preview').addEventListener(ev, layoutGuides));
   window.addEventListener('resize', layoutGuides);
   if (window.ResizeObserver) new ResizeObserver(layoutGuides).observe($('#camStage .camwrap'));
   $('#btnWide').onclick = () => { if (REC.zoomRange) { $('#zoom').value = REC.zoomRange[0]; applyZoom(REC.zoomRange[0]); } };
-  $('#camStage .camwrap').addEventListener('click', e => { const st = $('#camStage'); if (st.classList.contains('full') && !e.target.closest('button')) st.classList.toggle('hudHidden'); });
+  $('#camStage .camwrap').addEventListener('click', e => { const st = $('#camStage'); if (st.classList.contains('full') && !e.target.closest('button,input,select,label')) st.classList.toggle('hudHidden'); });
   $('#btnMark').onclick = () => { if (!registerImpact(performance.now() - 2000)) toast('Could not place that swing in a recording window — try again.', 'err'); };
   $('#fileIn').onchange = async e => { const fs = [...e.target.files]; e.target.value = ''; if (fs.length) { await importFiles(fs); showTab('review'); } };
   $('#btnLoadModel').onclick = async () => { $('#modelState').textContent = 'Loading…'; try { await heavy(() => Pose.load(s => { $('#modelState').textContent = s; })); } catch (e) { $('#modelState').textContent = 'Failed.'; fail('Model', e); } };
@@ -1692,6 +1697,8 @@ async function init() {
   if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => { });
   log('ready', CLIPS.length, 'clips');
 }
+['gesturestart', 'gesturechange', 'gestureend'].forEach(ev => document.addEventListener(ev, e => e.preventDefault()));
+document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
 init();
 </script>
 </body>
