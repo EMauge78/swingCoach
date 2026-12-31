@@ -1312,7 +1312,7 @@ function sessionViewHTML(sid, list) {
     <div class="panel"><b>Summary</b><div style="margin-top:6px">${s ? summaryHTML(s) : '<span class="muted">Analyze the swings to see this session’s summary.</span>'}</div></div>
     <div class="sbar"><button class="sm primary" data-sact="analyze">Analyze all${pending ? ' (' + pending + ')' : ''}</button>
     <button class="sm" data-sact="claude">Copy session for Claude</button><button class="sm" data-sact="csv">CSV</button></div>
-    <h2>Swings <span class="muted small" style="font-weight:400">· swipe left on a swing to delete it</span></h2>
+    <h2>Swings</h2>
     <div class="cards">${list.map((c, i) => `<div class="swipe"><button class="swdel" aria-label="Delete swing">Delete</button><div class="card" id="card-${c.id}" data-id="${c.id}">${headHTML(c, i + 1)}</div></div>`).join('')}</div>`;
 }
 function renderReview() {
