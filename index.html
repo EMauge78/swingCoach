@@ -126,6 +126,28 @@ table.m td:nth-child(2){white-space:nowrap;font-weight:700}
 #mBox{background:var(--panel);border:1px solid var(--line);border-radius:14px;max-width:560px;width:100%;max-height:92vh;overflow:auto;padding:12px}
 #mBox img,#mBox video{width:100%;border-radius:8px;background:#000}
 pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:#0e1914;border:1px solid var(--line);border-radius:8px;padding:8px;max-height:260px;overflow:auto}
+
+/* Session tab fits the screen: no scrolling */
+body.fit{overflow:hidden;height:100dvh}
+#tab-record.active{display:flex;flex-direction:column;height:calc(100dvh - 44px - 64px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow:hidden}
+#tab-record .setup{margin:8px 0 0;display:flex;flex-direction:column;gap:8px}
+#tab-record .setup .grid2{gap:8px 10px}
+#tab-record .setup label.inl{min-height:40px}
+#tab-record .spacer{flex:1;min-height:0}
+#tab-record #lastBox{margin:8px 0 0;padding:8px 12px}
+#tab-record #lastBox .grid2{margin-top:4px}
+#tab-record .launch{display:flex;flex-direction:column;gap:6px;padding:8px 0 4px}
+#tab-record .launch>div{text-align:center}
+@media (max-height:720px){
+  h1{padding-top:6px;font-size:16px}
+  #tab-record .tipline{display:none}
+  #tab-record .setup input,#tab-record .setup select{min-height:40px;padding-top:4px;padding-bottom:4px}
+  #tab-record .setup{gap:4px}
+  button.big{min-height:52px}
+  #tab-record #lastBox{padding:4px 10px;margin-top:4px}
+  #tab-record #lastBox b{font-size:12px}
+  #tab-record #lastBox input{min-height:36px;padding-top:2px;padding-bottom:2px}
+}
 a{color:var(--blue)}
 #guideBody{padding-top:8px}
 #guideBody h2{margin-top:18px}
@@ -142,10 +164,6 @@ a{color:var(--blue)}
 
 <!-- ============ RECORD ============ -->
 <section id="tab-record" class="tab active">
-  <div class="panel" style="margin-top:12px">
-    <button id="btnOpen" class="primary big">📷 Open camera</button>
-    <div id="sessStatus" class="muted small" style="margin-top:8px;text-align:center">Set up below, then open the camera. It opens full screen and listens for the strike.</div>
-  </div>
   <div id="camStage">
     <div class="camwrap">
       <video id="preview" playsinline muted autoplay></video>
@@ -173,16 +191,15 @@ a{color:var(--blue)}
 
 <div id="lastBox" class="panel" hidden>
     <b id="lastTitle">Last swing</b>
-    <div class="grid2" style="margin-top:6px">
+    <div class="grid2">
       <label>Carry (yd)<input id="lastCarry" type="number" inputmode="decimal" step="any"></label>
       <label>Ball speed (mph)<input id="lastSpeed" type="number" inputmode="decimal" step="any"></label>
     </div>
-    <div class="muted small">Type the Garmin R50 numbers here after each shot; they save to the clip.</div>
   </div>
 
-  <details class="panel" open>
-    <summary><b>Setup</b></summary>
-    <div class="grid2" style="margin-top:8px">
+  <div class="panel setup">
+    <b>Setup</b>
+    <div class="grid2">
       <label>Camera angle<select id="sView"><option value="dtl">Down-the-line</option><option value="face">Face-on</option></select></label>
       <label>Handedness<select id="sHand"><option value="r">Right-handed</option><option value="l">Left-handed</option></select></label>
       <label>Height (inches)<input id="sHeight" type="number" inputmode="decimal" min="48" max="90" step="0.5"></label>
@@ -190,11 +207,14 @@ a{color:var(--blue)}
       <label>Camera<select id="sCam"><option value="environment">Back</option><option value="user">Front</option></select></label>
       <label>Frame rate<select id="sFps"><option value="30">30 fps</option><option value="60">60 fps (if supported)</option></select></label>
     </div>
-    <label style="margin-top:8px">Session name (optional)<input id="sName" type="text" placeholder="e.g. Shed – 7 iron work"></label>
-    <label class="inl" style="margin-top:8px"><input id="sGuides" type="checkbox">Framing guides (head / feet lines)</label>
-  </details>
-  <div class="panel muted small">
-    <b>Tips.</b> Whole golfer + club head visible, steady phone, good light, plain background. Lock the phone's rotation <i>before</i> you open the camera. For an app-like view with no Safari bars, use Share ▸ Add to Home Screen and open Swing Cam from the Home Screen icon. Keep the screen on (the app requests it). Down-the-line: camera ~hand height, behind the ball on the target line. Face-on: camera ~hand height, square to the stance. Only clips containing a detected strike are kept; everything else is discarded.
+    <label>Session name (optional)<input id="sName" type="text" placeholder="e.g. Shed – 7 iron work"></label>
+    <label class="inl"><input id="sGuides" type="checkbox">Framing guides (head / feet lines)</label>
+  </div>
+  <div class="spacer"></div>
+  <div class="launch">
+    <div class="muted small tipline">Whole golfer in frame, phone steady, rotation locked first. More in the Guide tab.</div>
+    <div id="sessStatus" class="muted small">Open the camera to start listening for the strike.</div>
+    <button id="btnOpen" class="primary big">📷 Open camera</button>
   </div>
 </section>
 
@@ -777,7 +797,7 @@ function mediaErr(e) {
 function setRecUI() {
   const open = !!REC.stream, on = REC.running;
   $('#btnOpen').disabled = on;
-  $('#sessStatus').textContent = REC.count ? REC.count + ' swing' + (REC.count === 1 ? '' : 's') + ' saved this session — enter Garmin numbers below, or open Review.' : 'Set up below, then open the camera. It opens full screen and listens for the strike.';
+  $('#sessStatus').textContent = REC.count ? REC.count + ' swing' + (REC.count === 1 ? '' : 's') + ' saved this session — enter Garmin numbers below, or open Review.' : 'Open the camera to start listening for the strike.';
   $('#btnStart').textContent = on ? '■ Stop' : '● Start listening';
   $('#btnStart').classList.toggle('primary', !on); $('#btnStart').classList.toggle('danger', on);
   $('#btnStart').disabled = !open;
@@ -1704,6 +1724,7 @@ async function diagText() {
 }
 async function refreshDiag() { $('#diagBox').textContent = await diagText(); }
 function showTab(name) {
+  document.body.classList.toggle('fit', name === 'record');
   $$('.tab').forEach(t => t.classList.toggle('active', t.id === 'tab-' + name));
   $$('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   if (name === 'review') renderReview();
@@ -1791,7 +1812,7 @@ function bindSettings() {
   ['lastCarry', 'lastSpeed'].forEach(id => $('#' + id).onchange = lastEdit);
 }
 async function init() {
-  $('#ver').textContent = 'v2 rebuild';
+  $('#ver').textContent = 'v2 rebuild'; document.body.classList.add('fit');
   bindSettings(); setRecUI();
   $$('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
   $('#btnOpen').onclick = () => REC.stream ? setFull(true) : openCamera();
