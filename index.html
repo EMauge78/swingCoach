@@ -30,6 +30,8 @@ main{max-width:820px;margin:0 auto;padding:0 12px}
 .tab{display:none}.tab.active{display:block}
 nav{position:fixed;left:0;right:0;bottom:0;display:flex;background:#0f1c15;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom);z-index:20}
 nav button{flex:1;border:0;border-radius:0;background:none;color:var(--mut);min-height:58px;font-weight:600;font-size:15px}
+nav button{white-space:nowrap}
+#navCount{font-size:11px;margin-left:2px;opacity:.8}
 nav button.active{color:var(--acc);box-shadow:inset 0 2px 0 var(--acc)}
 button{font:inherit;color:var(--txt);background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 14px;min-height:46px;cursor:pointer}
 button:active{filter:brightness(1.25)}
@@ -148,6 +150,15 @@ body.fit{overflow:hidden;height:100dvh}
   #tab-record #lastBox b{font-size:12px}
   #tab-record #lastBox input{min-height:36px;padding-top:2px;padding-bottom:2px}
 }
+.sesscard{display:flex;align-items:center;gap:10px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:10px 0;min-height:68px;cursor:pointer}
+.sesscard:active,.card:active{filter:brightness(1.2)}
+.sesscard .st{flex:1;min-width:0}.chev{color:var(--mut);font-size:24px;line-height:1}
+#revHead{display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:3;background:var(--bg);padding:8px 0}
+#detail{position:fixed;inset:0;z-index:60;background:var(--bg);overflow-y:auto;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;padding:0 env(safe-area-inset-right) calc(24px + env(safe-area-inset-bottom)) env(safe-area-inset-left)}
+#detail[hidden]{display:none}
+#dhead{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:8px;padding:calc(8px + env(safe-area-inset-top)) 10px 8px;background:#0f1c15;border-bottom:1px solid var(--line)}
+#dhead .ctitle{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#detailBody{max-width:820px;margin:0 auto;padding:8px 12px}
 a{color:var(--blue)}
 #guideBody{padding-top:8px}
 #guideBody h2{margin-top:18px}
@@ -265,6 +276,10 @@ a{color:var(--blue)}
   <button data-tab="guide">Guide</button>
 </nav>
 
+<div id="detail" hidden>
+  <div id="dhead"><button id="dBack" class="sm">‹ Back</button><div id="dTitle" class="ctitle"></div><span id="dScore"></span><button id="dPrev" class="sm" aria-label="Previous swing">‹</button><button id="dNext" class="sm" aria-label="Next swing">›</button><button id="dStar" class="star" aria-label="Keep">☆</button></div>
+  <div id="detailBody"></div>
+</div>
 <div id="toast"></div>
 <div id="prog" hidden><div id="progMsg" class="small"></div><canvas id="progCv" hidden></canvas><div id="progTrack"><div id="progBar"></div></div><button id="progCancel" class="sm">Cancel</button></div>
 <div id="modal" hidden><div id="mBox"><div id="mBody"></div><div class="row" id="mBtns"></div></div></div>
@@ -1266,47 +1281,78 @@ function headHTML(c, i) {
   const t = new Date(c.created);
   return `<div class="chead" data-i="${i}"><button class="star${c.kept ? ' on' : ''}" data-act="keep" aria-label="Keep">${c.kept ? '★' : '☆'}</button>
     <div class="ctitle"><b>#${i}</b> ${esc(c.club || '')} <span class="muted small">${pad(t.getHours())}:${pad(t.getMinutes())}:${pad(t.getSeconds())}${c.carry ? ' · ' + c.carry + ' yd' : ''}${c.speed ? ' · ' + c.speed + ' mph' : ''}${c.view === 'face' ? ' · face-on' : ' · DTL'}</span></div>
-    ${scoreBadge(c)}<span class="muted">▾</span></div>`;
+    ${scoreBadge(c)}<span class="chev">›</span></div>`;
+}
+const REV = { sid: null };
+function dHeadUpdate(c) {
+  const t = new Date(c.created);
+  $('#dTitle').innerHTML = `<b>#${seqOf(c)}</b> ${esc(c.club || '')} <span class="muted small">${pad(t.getHours())}:${pad(t.getMinutes())}${c.carry ? ' · ' + c.carry + ' yd' : ''}${c.speed ? ' · ' + c.speed + ' mph' : ''}</span>`;
+  const st = $('#dStar'); st.textContent = c.kept ? '★' : '☆'; st.classList.toggle('on', !!c.kept);
+  $('#dScore').innerHTML = scoreBadge(c);
 }
 function updateHead(c) {
-  const card = $('#card-' + c.id); if (!card) return;
-  const h = $('.chead', card), i = h ? h.dataset.i : seqOf(c); const tmp = document.createElement('div'); tmp.innerHTML = headHTML(c, i); h.replaceWith(tmp.firstElementChild);
+  const row = $('#card-' + c.id);
+  if (row) { const h = $('.chead', row), i = h ? h.dataset.i : seqOf(c); const tmp = document.createElement('div'); tmp.innerHTML = headHTML(c, i); h.replaceWith(tmp.firstElementChild); }
+  if (PL.id === c.id) dHeadUpdate(c);
 }
-function sessionHTML(sid, list) {
-  const sc = list.filter(c => c.res && c.res.score != null), avg = sc.length ? Math.round(mean(sc.map(c => c.res.score))) : null, kept = list.filter(c => c.kept).length;
-  const pending = list.filter(c => !c.res).length;
-  return `<details class="sess" data-sid="${esc(sid)}"${OPEN.has(sid) ? ' open' : ''}><summary><b>${esc(sid)}</b><span class="muted small"> · ${list.length} swing${list.length === 1 ? '' : 's'}${avg != null ? ' · avg ' + avg : ''}${kept ? ' · ★' + kept : ''}</span></summary>
-    <div class="sbar"><button class="sm primary" data-sact="analyze">Analyze all${pending ? ' (' + pending + ')' : ''}</button><button class="sm" data-sact="summary">Session summary</button>
+function sessCardHTML(sid, list) {
+  const sc = list.filter(c => c.res && c.res.score != null), scores = sc.map(c => c.res.score), avg = sc.length ? Math.round(mean(scores)) : null;
+  const kept = list.filter(c => c.kept).length, last = new Date(Math.max(...list.map(c => c.created)));
+  const g = avg == null ? 'n' : avg >= 80 ? 'g' : avg >= 60 ? 'y' : 'r';
+  return `<div class="sesscard" data-sid="${esc(sid)}"><div class="st"><b>${esc(sid)}</b><div class="muted small">${list.length} swing${list.length === 1 ? '' : 's'}${avg != null ? ' · best ' + Math.max(...scores) : ' · not analysed yet'}${kept ? ' · ★' + kept : ''} · ${last.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })} ${pad(last.getHours())}:${pad(last.getMinutes())}</div></div>
+    ${avg != null ? `<span class="badge ${g}" title="average">${avg}</span>` : ''}<span class="chev">›</span></div>`;
+}
+function sessionViewHTML(sid, list) {
+  const pending = list.filter(c => !c.res).length, s = sessionSummary(list);
+  return `<div id="revHead"><button id="revBack" class="sm">‹ Sessions</button><b class="ctitle" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(sid)}</b></div>
+    <div class="panel"><b>Summary</b><div style="margin-top:6px">${s ? summaryHTML(s) : '<span class="muted">Analyze the swings to see this session’s summary.</span>'}</div></div>
+    <div class="sbar"><button class="sm primary" data-sact="analyze">Analyze all${pending ? ' (' + pending + ')' : ''}</button>
     <button class="sm" data-sact="claude">Copy session for Claude</button><button class="sm" data-sact="csv">CSV</button><button class="sm danger" data-sact="purge">Delete unkept</button></div>
-    <div class="sumbox" hidden></div>
-    <div class="cards">${list.map((c, i) => `<div class="card" id="card-${c.id}" data-id="${c.id}">${headHTML(c, i + 1)}<div class="cbody" hidden></div></div>`).join('')}</div></details>`;
+    <h2>Swings</h2>
+    <div class="cards">${list.map((c, i) => `<div class="card" id="card-${c.id}" data-id="${c.id}">${headHTML(c, i + 1)}</div>`).join('')}</div>`;
 }
 function renderReview() {
   const by = {}; CLIPS.forEach(c => (by[c.session] = by[c.session] || []).push(c));
   const sids = Object.keys(by).sort((a, b) => Math.max(...by[b].map(c => c.created)) - Math.max(...by[a].map(c => c.created)));
-  const keep = PL.id, t = PL.v ? PL.v.currentTime : null;
-  if (PL.id != null) plClose(true);
+  if (REV.sid != null && !by[REV.sid]) REV.sid = null;
   $('#revEmpty').hidden = sids.length > 0;
-  $('#sessions').innerHTML = sids.map(sid => sessionHTML(sid, by[sid].sort((a, b) => a.created - b.created))).join('');
+  $('#sessions').innerHTML = REV.sid != null ? sessionViewHTML(REV.sid, by[REV.sid].sort((a, b) => a.created - b.created)) : sids.map(sid => sessCardHTML(sid, by[sid])).join('');
   refreshNav();
-  if (keep != null && $('#card-' + keep)) plOpen(keep, { resume: t });
 }
-$('#sessions').addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('sess')) { d.open ? OPEN.add(d.dataset.sid) : OPEN.delete(d.dataset.sid); LS.set('swingcam.open', [...OPEN]); } }, true);
+/* three levels: sessions list (0) > one session (1) > one swing (2). Browser history mirrors it so iPhone swipe-back works. */
+function go(st, push) {
+  st = st || { lvl: 0 };
+  if (st.lvl < 2 && PL.id !== null) plClose();
+  REV.sid = st.lvl >= 1 ? st.sid : null;
+  if (push) history.pushState(st, '');
+  renderReview();
+  if (st.lvl === 2) plOpen(st.id);
+  window.scrollTo(0, 0);
+}
+window.addEventListener('popstate', e => go(e.state || { lvl: 0 }, false));
+function neighbour(c, d) { const l = CLIPS.filter(x => x.session === c.session).sort((a, b) => a.created - b.created); return l[l.indexOf(c) + d] || null; }
 
 $('#sessions').addEventListener('click', async e => {
   const t = e.target;
-  const sa = t.closest('[data-sact]');
-  if (sa) { e.preventDefault(); return sessAct(sa.closest('.sess'), sa.dataset.sact); }
+  if (t.closest('#revBack')) return history.back();
+  const sa = t.closest('[data-sact]'); if (sa) { e.preventDefault(); return sessAct(REV.sid, sa.dataset.sact); }
+  const sc = t.closest('.sesscard'); if (sc) return go({ lvl: 1, sid: sc.dataset.sid }, true);
   const card = t.closest('.card'); if (!card) return;
   const id = +card.dataset.id, c = clipById(id); if (!c) return;
   if (t.closest('[data-act="keep"]')) { c.kept = !c.kept; await saveClipRec(c); updateHead(c); return; }
+  go({ lvl: 2, sid: REV.sid, id }, true);
+});
+$('#detail').addEventListener('click', async e => {
+  const t = e.target, c = PL.clip; if (!c) return;
+  if (t.closest('#dBack')) return history.back();
+  if (t.closest('#dStar')) { c.kept = !c.kept; await saveClipRec(c); updateHead(c); return; }
+  const nv = t.closest('#dPrev') ? -1 : t.closest('#dNext') ? 1 : 0;
+  if (nv) { const n = neighbour(c, nv); if (!n) return toast(nv < 0 ? 'This is the first swing.' : 'This is the last swing.'); history.replaceState({ lvl: 2, sid: REV.sid, id: n.id }, ''); plOpen(n.id); return; }
   const pl = t.closest('[data-pl]'); if (pl) return plAct(pl, c);
   const act = t.closest('[data-cact]'); if (act) return clipAct(act.dataset.cact, c);
-  if (t.closest('.chead')) { if (PL.id === id) plClose(); else plOpen(id); }
 });
-$('#sessions').addEventListener('change', async e => {
-  const t = e.target, card = t.closest('.card'); if (!card) return;
-  const c = clipById(+card.dataset.id); if (!c) return;
+$('#detail').addEventListener('change', async e => {
+  const t = e.target, c = PL.clip; if (!c) return;
   if (t.dataset.tog) { PL.opts[t.dataset.tog] = t.checked; plDraw(); return; }
   const f = t.dataset.f; if (!f) return;
   const num = v => { const x = parseFloat(v); return isFinite(x) ? x : null; };
@@ -1316,7 +1362,7 @@ $('#sessions').addEventListener('change', async e => {
   if (f === 'view' || f === 'lefty') { computeAnalysis(c); plAfterAnalysis(); }
   await saveClipRec(c); updateHead(c);
 });
-$('#sessions').addEventListener('input', e => { const t = e.target; if (t.classList.contains('scrub') && PL.v) { PL.v.pause(); PL.v.currentTime = +t.value; } });
+$('#detail').addEventListener('input', e => { const t = e.target; if (t.classList.contains('scrub') && PL.v) { PL.v.pause(); PL.v.currentTime = +t.value; } });
 
 function bodyHTML(c) {
   const opt = (arr, cur) => arr.map(x => `<option${x === cur ? ' selected' : ''}>${esc(x)}</option>`).join('');
@@ -1347,9 +1393,9 @@ function bodyHTML(c) {
 function plOpen(id, o) {
   o = o || {};
   if (PL.id !== null && PL.id !== id) plClose();
-  const c = clipById(id), card = $('#card-' + id); if (!c || !card) return;
-  const body = $('.cbody', card); PL.id = id; PL.clip = c; PL.ballMode = false;
-  body.innerHTML = bodyHTML(c); body.hidden = false; PL.body = body;
+  const c = clipById(id); if (!c) return;
+  const body = $('#detailBody'); PL.id = id; PL.clip = c; PL.ballMode = false;
+  body.innerHTML = bodyHTML(c); $('#detail').hidden = false; $('#detail').scrollTop = 0; document.body.classList.add('noscroll'); dHeadUpdate(c); PL.body = body;
   PL.opts.loop = true; PL.opts.skel = PL.opts.planes = PL.opts.path = true; PL.opts.full = false;
   PL.v = $('video', body); PL.cv = $('canvas.ov', body); PL.wrap = $('.vwrap', body);
   PL.url = URL.createObjectURL(c.blob);
@@ -1366,18 +1412,16 @@ function plOpen(id, o) {
     v.currentTime = o.resume != null ? o.resume : PL.range[0];
     PL.ro = window.ResizeObserver ? new ResizeObserver(plResize) : null; PL.ro && PL.ro.observe(PL.wrap);
   }).catch(e => setStat(e.message, true));
-  card.scrollIntoView({ block: 'nearest' });
 }
 function setStat(msg, isErr) { const s = PL.body && $('.cstat', PL.body); if (s) s.innerHTML = msg ? `<div class="${isErr ? 'err' : 'warn'}">${esc(msg)}</div>` : ''; }
 function plClose(quiet) {
   if (PL.id === null) return;
-  const card = $('#card-' + PL.id);
   try { PL.v.pause(); } catch (e) { }
   if (PL.rq) { try { PL.v.cancelVideoFrameCallback ? PL.v.cancelVideoFrameCallback(PL.rq) : cancelAnimationFrame(PL.rq); } catch (e) { } PL.rq = 0; }
   PL.ro && PL.ro.disconnect();
   try { PL.v.removeAttribute('src'); PL.v.load(); } catch (e) { }
   if (PL.url) URL.revokeObjectURL(PL.url);
-  if (card && !quiet) { const b = $('.cbody', card); b.hidden = true; b.innerHTML = ''; }
+  $('#detail').hidden = true; $('#detailBody').innerHTML = ''; document.body.classList.remove('noscroll');
   PL.id = null; PL.clip = null; PL.v = null; PL.cv = null; PL.url = null; PL.body = null;
 }
 function plRange() {
@@ -1470,7 +1514,7 @@ async function clipAct(a, c) {
       else await analyzeClip(c, a === 'redetect');
       updateHead(c); if (PL.id === c.id) { const b = $('[data-cact="analyze"]', PL.body); b.textContent = 'Re-run analysis'; plAfterAnalysis(); }
     }
-    else if (a === 'delete') { if (confirm('Delete this swing permanently?')) { if (PL.id === c.id) plClose(); await DB.del(c.id); CLIPS = CLIPS.filter(x => x !== c); ANA.delete(c.id); renderReview(); } }
+    else if (a === 'delete') { if (confirm('Delete this swing permanently?')) { const wasOpen = PL.id === c.id; await DB.del(c.id); CLIPS = CLIPS.filter(x => x !== c); ANA.delete(c.id); if (wasOpen) history.back(); else renderReview(); } }
     else if (a === 'claude') copyText(claudePrompt([c]));
     else if (a === 'raw') shareOrSave(c.blob, 'swing-' + c.id + (/mp4/.test(c.mime || c.blob.type) ? '.mp4' : '.webm'), 'Swing clip');
     else if (a === 'frames') { const A = ANA.get(c.id); if (!A || !A.out.ok) return toast('Analyze this swing first.', 'err'); const blob = await heavy(() => makeCollage(c, A)); showResult('Key frames', blob, 'swing-' + c.id + '-frames.png', 'image'); }
@@ -1478,14 +1522,9 @@ async function clipAct(a, c) {
   } catch (e) { if (!e.cancelled) fail('Failed', e); }
   finally { prog(null); }
 }
-async function sessAct(det, a) {
-  const sid = det.dataset.sid, list = CLIPS.filter(c => c.session === sid);
+async function sessAct(sid, a) {
+  const list = CLIPS.filter(c => c.session === sid);
   if (a === 'analyze') analyzeAll(sid);
-  else if (a === 'summary') {
-    const box = $('.sumbox', det), s = sessionSummary(list);
-    if (!box.hidden) { box.hidden = true; return; }
-    box.innerHTML = s ? summaryHTML(s) : '<span class="muted">Analyze some swings first.</span>'; box.hidden = false;
-  }
   else if (a === 'claude') { const s = sessionSummary(list); if (!s) return toast('Analyze some swings first.', 'err'); copyText(claudePrompt(list.filter(c => c.res && c.res.score != null), s)); }
   else if (a === 'csv') shareOrSave(new Blob([csvOf(list)], { type: 'text/csv' }), 'swingcam-' + sid.replace(/[^\w-]+/g, '_') + '.csv', 'Swing Cam CSV');
   else if (a === 'purge') {
@@ -1814,7 +1853,8 @@ function bindSettings() {
 async function init() {
   $('#ver').textContent = 'v2 rebuild'; document.body.classList.add('fit');
   bindSettings(); setRecUI();
-  $$('nav button').forEach(b => b.onclick = () => showTab(b.dataset.tab));
+  history.replaceState({ lvl: 0 }, '');
+  $$('nav button').forEach(b => b.onclick = () => { if (b.dataset.tab === 'review' && $('#tab-review').classList.contains('active') && REV.sid != null) go({ lvl: 0 }, false); showTab(b.dataset.tab); });
   $('#btnOpen').onclick = () => REC.stream ? setFull(true) : openCamera();
   $('#btnStart').onclick = () => REC.running ? stopListening() : startListening();
   $('#btnFull').onclick = () => { if (REC.running && !confirm('Stop listening and close the camera?')) return; closeCamera(); };
