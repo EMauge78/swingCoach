@@ -118,6 +118,8 @@ table.m td:nth-child(2){white-space:nowrap;font-weight:700}
 #toast{position:fixed;left:12px;right:12px;bottom:calc(70px + env(safe-area-inset-bottom));background:#111;border:1px solid var(--line);border-radius:10px;padding:10px 12px;z-index:95;opacity:0;pointer-events:none;transition:opacity .2s}
 #toast.show{opacity:1}#toast.err{background:#3b1414;border-color:#7f1d1d}#toast.ok{border-color:var(--acc)}
 #prog{position:fixed;left:10px;right:10px;bottom:calc(64px + env(safe-area-inset-bottom));background:#0f1c15;border:1px solid var(--acc);border-radius:10px;padding:8px 10px;z-index:90}
+#progCv{display:block;width:100%;max-height:30vh;object-fit:contain;background:#000;border-radius:8px;margin:6px 0}
+#progCv[hidden]{display:none}
 #progTrack{height:6px;background:#0e1914;border-radius:3px;overflow:hidden;margin:6px 0}#progBar{height:100%;background:var(--acc);width:0}
 #modal{position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:100;display:flex;align-items:center;justify-content:center;padding:14px}
 #modal[hidden],#prog[hidden],.cbody[hidden],.sumbox[hidden]{display:none}
@@ -125,6 +127,13 @@ table.m td:nth-child(2){white-space:nowrap;font-weight:700}
 #mBox img,#mBox video{width:100%;border-radius:8px;background:#000}
 pre{white-space:pre-wrap;word-break:break-word;font-size:12px;background:#0e1914;border:1px solid var(--line);border-radius:8px;padding:8px;max-height:260px;overflow:auto}
 a{color:var(--blue)}
+#guideBody{padding-top:8px}
+#guideBody h2{margin-top:18px}
+#guideBody p,#guideBody li{margin:6px 0}
+#guideBody table{width:100%;border-collapse:collapse;font-size:13px;margin:8px 0}
+#guideBody th,#guideBody td{border-bottom:1px solid var(--line);padding:6px 4px;text-align:left;vertical-align:top}
+.tagS,.tagL,.tagR{display:inline-block;border-radius:6px;padding:1px 6px;font-size:11px;font-weight:700;white-space:nowrap}
+.tagS{background:#14532d;color:#bbf7d0}.tagL{background:#3a3210;color:#fde68a}.tagR{background:#33473c;color:#cbd5d1}
 </style>
 </head>
 <body>
@@ -226,16 +235,18 @@ a{color:var(--blue)}
     <b>About the numbers.</b> Pose comes from one phone camera in 2D; turn angles use MediaPipe's approximate 3D estimate and usually under-read. Tempo resolution is one video frame (≈33 ms at 30 fps vs a ≈300 ms downswing, so ±10 %). Target ranges are rules of thumb, not validated coaching standards — treat colours as prompts, not verdicts. There is no club tracking: the “plane” is built from the hands and an estimated ball position (tap “Set ball” to correct it).
   </div>
 </section>
+<section id="tab-guide" class="tab"><div id="guideBody"></div></section>
 </main>
 
 <nav>
   <button data-tab="record" class="active">Session</button>
   <button data-tab="review">Review<span id="navCount"></span></button>
   <button data-tab="tools">Tools</button>
+  <button data-tab="guide">Guide</button>
 </nav>
 
 <div id="toast"></div>
-<div id="prog" hidden><div id="progMsg" class="small"></div><div id="progTrack"><div id="progBar"></div></div><button id="progCancel" class="sm">Cancel</button></div>
+<div id="prog" hidden><div id="progMsg" class="small"></div><canvas id="progCv" hidden></canvas><div id="progTrack"><div id="progBar"></div></div><button id="progCancel" class="sm">Cancel</button></div>
 <div id="modal" hidden><div id="mBox"><div id="mBody"></div><div class="row" id="mBtns"></div></div></div>
 
 <script>
@@ -1135,7 +1146,7 @@ let heavyP = Promise.resolve();
 function heavy(fn) { const p = heavyP.then(fn, fn); heavyP = p.catch(() => { }); return p; }
 function prog(msg, pct) {
   const p = $('#prog'); if (msg == null) { p.hidden = true; return; }
-  p.hidden = false; $('#progMsg').textContent = msg; $('#progBar').style.width = (pct == null ? 0 : Math.round(pct * 100)) + '%';
+  p.hidden = false; if (msg != null && !/xport/.test(msg)) $('#progCv').hidden = true; $('#progMsg').textContent = msg; $('#progBar').style.width = (pct == null ? 0 : Math.round(pct * 100)) + '%';
 }
 $('#progCancel').onclick = () => { CANCEL = true; $('#progMsg').textContent = 'Cancelling…'; };
 const cfgOf = c => ({ view: c.view, lefty: c.lefty, ar: c.pose && c.pose.ar, impactT: c.offset, heightIn: c.heightIn || S.height, ball: c.ball });
@@ -1500,6 +1511,49 @@ async function makeCollage(c, A) {
   } finally { try { v.removeAttribute('src'); v.load(); } catch (e) { } v.remove(); URL.revokeObjectURL(url); }
 }
 function exportAnnotated(c, A) {
+  return exportAnnotatedSeek(c, A).catch(e => {
+    if (e && e.cancelled) throw e;
+    log('seek export failed, trying live-playback export:', e && e.message);
+    return exportAnnotatedLive(c, A);
+  });
+}
+/* Seek-driven export: show one source frame at a time on a visible canvas and let MediaRecorder capture it. Works the same on iOS and desktop because it never relies on <video> playing in the background. */
+function exportAnnotatedSeek(c, A) {
+  return heavy(async () => {
+    const url = URL.createObjectURL(c.blob), v = newVideoEl(), out = A.out, cvs = $('#progCv'); let mr = null, stream = null;
+    try {
+      if (!window.MediaRecorder || !cvs.captureStream) throw new Error('This browser cannot record a canvas (needs iOS 15+ Safari).');
+      prog('Preparing export…'); await loadVideo(v, url); await ensureDuration(v);
+      const sc = Math.min(1, 960 / Math.max(v.videoWidth, v.videoHeight)), W = Math.round(v.videoWidth * sc) & ~1, H = Math.round(v.videoHeight * sc) & ~1;
+      cvs.width = W; cvs.height = H; cvs.hidden = false;
+      const cx = cvs.getContext('2d'), lo = Math.max(0, out.phases[0].t - 0.6), hi = Math.min(v.duration, out.phases[5].t + 0.7);
+      const fps = clamp(c.fps || 30, 15, 60), step = 1 / fps, hold = Math.round(2000 / fps);        // 0.5x speed: each source frame is shown for two source-frame periods
+      const mime = pickMime(); stream = cvs.captureStream(30);
+      mr = new MediaRecorder(stream, mime ? { mimeType: mime, videoBitsPerSecond: 4000000 } : { videoBitsPerSecond: 4000000 });
+      const chunks = []; mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+      const stopped = new Promise(res => { mr.onstop = res; });
+      const o = { skel: true, planes: true, path: true, full: false, label: true, score: A.coach.score };
+      const paint = async t => { await seekTo(v, t); await frameReady(v); cx.drawImage(v, 0, 0, W, H); drawOverlay(cx, W, H, out, t, o); };
+      await paint(lo); mr.start(250); await sleep(300);
+      const total = Math.max(1, Math.round((hi - lo) / step));
+      for (let k = 0; k <= total; k++) {
+        if (CANCEL) { const e = new Error('cancelled'); e.cancelled = true; throw e; }
+        const t = Math.min(hi, lo + k * step); await paint(t);
+        prog('Exporting annotated video… ' + Math.round(k / total * 100) + '%', k / total);
+        await sleep(hold);
+      }
+      await sleep(250); mr.stop(); await stopped; mr = null;
+      const blob = new Blob(chunks, { type: (chunks[0] && chunks[0].type) || mime || 'video/mp4' });
+      if (blob.size < 5000) throw new Error('The recorder produced an empty file.');
+      return blob;
+    } finally {
+      try { if (mr && mr.state !== 'inactive') mr.stop(); } catch (e) { }
+      try { stream && stream.getTracks().forEach(t => t.stop()); } catch (e) { }
+      try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { } v.remove(); cvs.hidden = true; URL.revokeObjectURL(url); prog(null);
+    }
+  });
+}
+function exportAnnotatedLive(c, A) {
   return heavy(async () => {
     const url = URL.createObjectURL(c.blob), v = newVideoEl(), out = A.out; let cvs;
     try {
@@ -1581,6 +1635,9 @@ async function shareOrSave(blob, name, title) {
     const file = new File([blob], name, { type: blob.type || 'application/octet-stream' });
     if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title }); return; }
   } catch (e) { if (e && e.name === 'AbortError') return; log('share failed', e && e.message); }
+  downloadBlob(blob, name);
+}
+function downloadBlob(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click();
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 60000); toast('Saved / downloaded ' + name);
 }
@@ -1592,8 +1649,8 @@ function openModal(html, btns) {
 function closeModal() { const m = $('#mBody'); $$('video,img', m).forEach(x => { if (x.src && x.src.startsWith('blob:')) URL.revokeObjectURL(x.src); }); m.innerHTML = ''; $('#modal').hidden = true; }
 function showResult(title, blob, name, kind) {
   const u = URL.createObjectURL(blob);
-  openModal(`<b>${esc(title)}</b><div class="muted small" style="margin:4px 0">${(blob.size / 1048576).toFixed(1)} MB. Tap Share / Save to send it to Photos, Messages, Files…</div>` + (kind === 'video' ? `<video src="${u}" controls playsinline muted></video>` : `<img src="${u}" alt="">`),
-    [['Share / Save', () => shareOrSave(blob, name, title), 'primary'], ['Close', closeModal]]);
+  openModal(`<b>${esc(title)}</b><div class="muted small" style="margin:4px 0">${(blob.size / 1048576).toFixed(1)} MB. On iPhone tap Share / Save, then “Save Video” to put it in Photos.</div>` + (kind === 'video' ? `<video src="${u}" controls playsinline muted></video>` : `<img src="${u}" alt="">`),
+    [['Share / Save', () => shareOrSave(blob, name, title), 'primary'], ['Download file', () => downloadBlob(blob, name)], ['Close', closeModal]]);
 }
 $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeModal(); });
 
@@ -1651,8 +1708,74 @@ function showTab(name) {
   $$('nav button').forEach(b => b.classList.toggle('active', b.dataset.tab === name));
   if (name === 'review') renderReview();
   if (name === 'tools') { refreshDiag(); storageInfo(); }
+  if (name === 'guide') renderGuide();
   if (name !== 'review' && PL.id !== null) { try { PL.v.pause(); } catch (e) { } }
   window.scrollTo(0, 0);
+}
+
+/* ---- Guide tab: how the rating works. Table is generated from SPEC so it cannot drift from the code. ---- */
+const PROV = {
+  tempo: ['L', '“3 : 1” is a popular benchmark from a 2004 book. Independent measurements of tour players land between about 2.5 and 3.9 : 1 depending on the study, so the green band is deliberately wide.'],
+  headSway: ['R', 'One small motion-capture study found the best group moved the head about 0.8 in and weaker players about 4.6 in. Down the line this only measures movement toward / away from the ball, not sway toward the target.'],
+  headRise: ['R', 'No published benchmark. Head tilt and camera perspective add about ±2 in of noise.'],
+  shoulderTurn: ['R', 'Tuned on one real swing. The phone’s 3D estimate reads lower than the real turn, so the ranges are not tour numbers.'],
+  hipTurn: ['R', 'Same as shoulder turn: the model’s reading, tuned on one swing.'],
+  xFactor: ['L', 'TPI quotes about 45° as a tour average (dataset not published); a Stanford study measured a 56° peak during the downswing. The app reads lower than reality, so its band starts at 20°.'],
+  leadArm: ['R', 'Coaching rule of thumb: a long lead arm keeps the swing arc wide.'],
+  trailKnee: ['R', 'Coaching rule of thumb.'],
+  spineLoss: ['R', 'Positive = standing up (the classic fault), negative = bending over more. No published degree threshold.'],
+  earlyExt: ['R', 'Positive = hips move toward the ball (early extension). Instruction sources describe the fault but give no inch threshold.'],
+  plane: ['R', 'Positive = hands outside the address plane line (over the top). Sources agree out / over is a fault but not by how much.'],
+  hipShift: ['R', 'Coaching rule of thumb (face-on only).'],
+  hipSway: ['R', 'Coaching rule of thumb (face-on only).']
+};
+const TAGS = { S: ['tagS', 'Sourced'], L: ['tagL', 'Loosely sourced'], R: ['tagR', 'Rule of thumb'] };
+function renderGuide() {
+  const rows = SPEC_ORDER.map(k => {
+    const sp = SPEC[k], pv = PROV[k] || ['R', ''], tg = TAGS[pv[0]];
+    return `<tr><td><b>${esc(sp.label)}</b><br><span class="muted">${sp.views.map(v => v === 'dtl' ? 'down-the-line' : 'face-on').join(' + ')}</span></td><td>${esc(fmtRange(sp))}</td><td><span class="${tg[0]}">${tg[1]}</span><br>${esc(pv[1])}</td></tr>`;
+  }).join('');
+  $('#guideBody').innerHTML = `
+  <div class="panel"><b>How Swing Cam rates a swing</b>
+  <p class="muted small">This is a practice aid built from general coaching knowledge, not a validated measurement system. Read the colours as prompts to look, not verdicts.</p></div>
+
+  <h2>1 · From video to numbers</h2>
+  <ol>
+    <li><b>Record or import.</b> The strike sound marks impact; the clip around it is kept.</li>
+    <li><b>Pose estimate.</b> Google’s MediaPipe Pose Landmarker finds 33 body points on every video frame, with a 2D position and a 3D estimate. Everything runs on your phone; nothing is uploaded.</li>
+    <li><b>Phases.</b> Address (still frames), takeaway, top (hands highest), delivery (hands back down near hip height), impact (hands back at address height, checked against the strike sound) and finish.</li>
+    <li><b>Scale.</b> Distances are measured in torso lengths and converted to inches by assuming your torso (shoulder to hip) is 30% of the height you enter in Setup. A wrong height scales every inch value.</li>
+    <li><b>Plane lines.</b> The blue line runs from the ball through the hands at address. The pink dashed line runs from the ball through the shoulders. The ball position is estimated (assuming about a 56° shaft angle) unless you tap “Set ball”.</li>
+    <li><b>Metrics</b> (table below), each compared with a target band.</li>
+  </ol>
+
+  <h2>2 · Colours and score</h2>
+  <ul>
+    <li><b>Green</b> = inside the target band. <b>Yellow</b> = outside it but inside the wider band. <b>Red</b> = outside both.</li>
+    <li>Each metric scores 100 in green, falls to 60 at the edge of yellow and toward 0 beyond that. The swing score is a weighted average. Some metrics weigh more than others.</li>
+    <li>“Main fix” is the metric with the biggest weighted shortfall. Drills are chosen from that metric.</li>
+  </ul>
+
+  <h2>3 · What the targets are based on</h2>
+  <p>Most are <b>rules of thumb</b>, not tour averages. The tags show how much support each one has.</p>
+  <table><tr><th>Metric</th><th>Green band</th><th>Basis</th></tr>${rows}</table>
+  <p class="muted small">Published figures are mixed: they depend on the sample, the club and how angles are measured. Where a source gives a number we link it in the project’s HOW_IT_WORKS.md. We have <b>not yet</b> validated the model against tour-player swings. The turn ranges were tuned on one real swing.</p>
+
+  <h2>4 · Known limits</h2>
+  <ul>
+    <li><b>One camera.</b> Turn angles and anything along the camera’s line of sight are approximate. Down the line cannot see sway toward the target; face-on cannot see plane or posture well.</li>
+    <li><b>Tempo</b> is resolved to one video frame (about ±33 ms at 30 fps, roughly ±0.3 on the ratio). Use 60 fps for better resolution.</li>
+    <li><b>No club tracking.</b> The “plane” comes from the hands and the ball position, not the club.</li>
+    <li><b>Camera angle matters.</b> A camera more than about 15° off the target line skews plane and turn numbers.</li>
+    <li>Baggy clothes, poor light or a cluttered background lower pose accuracy (the app warns when confidence is low).</li>
+  </ul>
+
+  <h2>5 · Getting the best readings</h2>
+  <ul>
+    <li>Down the line: camera at hand height, behind the ball on the target line, whole golfer and club in frame. Face-on: square to the stance at hand height.</li>
+    <li>Film both angles once to confirm anything the app flags red.</li>
+    <li>Use “Copy for Claude” to compare your numbers with published benchmarks and get a second opinion.</li>
+  </ul>`;
 }
 function bindSettings() {
   const clubSel = $('#sClub'); clubSel.innerHTML = CLUBS.map(c => `<option>${c}</option>`).join('');
